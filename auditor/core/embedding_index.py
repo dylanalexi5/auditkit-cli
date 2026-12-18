@@ -90,7 +90,13 @@ def _encoder() -> Encoder:
     if _encoder_cacheado is None:
         try:
             _encoder_cacheado = _cargar_encoder()
-        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+        # `Exception` y no una lista de tipos: cargar el modelo puede fallar por
+        # la librería, el disco o la red, y la red cambia de tipo según la
+        # versión. huggingface_hub descarga ahora con httpx, cuyo `ProxyError`
+        # no hereda de `OSError`; con la lista vieja ese fallo salía como
+        # traceback en vez de este mensaje. Cualquier error al cargar significa
+        # lo mismo para quien llama: no hay modelo.
+        except Exception as exc:
             raise ModeloNoDisponibleError(
                 f"no se pudo cargar el modelo de embeddings '{_MODELO}': {exc}"
             ) from exc
