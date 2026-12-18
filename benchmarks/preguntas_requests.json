@@ -1,0 +1,28 @@
+{
+  "repo": "https://github.com/psf/requests",
+  "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+  "criterio": "acierto = el archivo esperado aparece entre los 5 fragmentos que devuelve --ask",
+  "nota": "Las preguntas 1 a 5 son las del ADR 0005, con las que se eligió el modelo; las 6 a 20 son nuevas y no se usaron para elegir nada. La respuesta esperada se fijó leyendo el código de requests en ese commit, antes de correr --ask.",
+  "preguntas": [
+    {"id": 1, "es": "¿dónde maneja reintentos de conexión?", "en": "where does it handle connection retries?", "archivo": "src/requests/adapters.py", "simbolo": "HTTPAdapter", "origen": "ADR 0005"},
+    {"id": 2, "es": "¿dónde está la autenticación básica?", "en": "where is basic authentication implemented?", "archivo": "src/requests/auth.py", "simbolo": "HTTPBasicAuth", "origen": "ADR 0005"},
+    {"id": 3, "es": "¿dónde se guardan las cookies?", "en": "where are cookies stored?", "archivo": "src/requests/cookies.py", "simbolo": "RequestsCookieJar", "origen": "ADR 0005"},
+    {"id": 4, "es": "¿dónde sigue las redirecciones?", "en": "where does it follow redirects?", "archivo": "src/requests/sessions.py", "simbolo": "resolve_redirects", "origen": "ADR 0005"},
+    {"id": 5, "es": "¿dónde arma la subida de archivos multipart?", "en": "where does it build multipart file uploads?", "archivo": "src/requests/models.py", "simbolo": "_encode_files", "origen": "ADR 0005"},
+    {"id": 6, "es": "¿dónde está la autenticación digest?", "en": "where is digest authentication implemented?", "archivo": "src/requests/auth.py", "simbolo": "HTTPDigestAuth", "origen": "nueva"},
+    {"id": 7, "es": "¿dónde lanza un error si la respuesta es 4xx o 5xx?", "en": "where does it raise an error for 4xx or 5xx responses?", "archivo": "src/requests/models.py", "simbolo": "raise_for_status", "origen": "nueva"},
+    {"id": 8, "es": "¿dónde decodifica el JSON de la respuesta?", "en": "where does it decode the JSON body of a response?", "archivo": "src/requests/models.py", "simbolo": "json", "origen": "nueva"},
+    {"id": 9, "es": "¿dónde adivina la codificación del texto de la respuesta?", "en": "where does it guess the text encoding of a response?", "archivo": "src/requests/models.py", "simbolo": "apparent_encoding", "origen": "nueva"},
+    {"id": 10, "es": "¿dónde lee los proxies de las variables de entorno?", "en": "where does it read proxies from environment variables?", "archivo": "src/requests/utils.py", "simbolo": "get_environ_proxies", "origen": "nueva"},
+    {"id": 11, "es": "¿dónde verifica los certificados SSL?", "en": "where does it verify SSL certificates?", "archivo": "src/requests/adapters.py", "simbolo": "cert_verify", "origen": "nueva"},
+    {"id": 12, "es": "¿dónde está el diccionario de cabeceras que no distingue mayúsculas de minúsculas?", "en": "where is the case-insensitive dictionary used for headers?", "archivo": "src/requests/structures.py", "simbolo": "CaseInsensitiveDict", "origen": "nueva"},
+    {"id": 13, "es": "¿dónde descarga el cuerpo de la respuesta por partes?", "en": "where does it stream the response body in chunks?", "archivo": "src/requests/models.py", "simbolo": "iter_content", "origen": "nueva"},
+    {"id": 14, "es": "¿dónde lee las credenciales del archivo .netrc?", "en": "where does it read credentials from the .netrc file?", "archivo": "src/requests/utils.py", "simbolo": "get_netrc_auth", "origen": "nueva"},
+    {"id": 15, "es": "¿dónde ejecuta los hooks de la respuesta?", "en": "where does it run the response hooks?", "archivo": "src/requests/hooks.py", "simbolo": "dispatch_hook", "origen": "nueva"},
+    {"id": 16, "es": "¿dónde está definida la excepción de tiempo de espera agotado?", "en": "where is the timeout exception defined?", "archivo": "src/requests/exceptions.py", "simbolo": "Timeout", "origen": "nueva"},
+    {"id": 17, "es": "¿dónde asocia los códigos de estado HTTP con nombres?", "en": "where does it map HTTP status codes to names?", "archivo": "src/requests/status_codes.py", "simbolo": "_init", "origen": "nueva"},
+    {"id": 18, "es": "¿dónde crea el pool de conexiones?", "en": "where does it create the connection pool?", "archivo": "src/requests/adapters.py", "simbolo": "init_poolmanager", "origen": "nueva"},
+    {"id": 19, "es": "¿dónde codifica los parámetros de la query string en la URL?", "en": "where does it encode query string parameters into the URL?", "archivo": "src/requests/models.py", "simbolo": "_encode_params", "origen": "nueva"},
+    {"id": 20, "es": "¿dónde quita la cabecera Authorization al redirigir a otro host?", "en": "where does it drop the Authorization header when redirecting to another host?", "archivo": "src/requests/sessions.py", "simbolo": "rebuild_auth", "origen": "nueva"}
+  ]
+}
