@@ -345,3 +345,14 @@ def test_el_reranker_no_vuelve_a_subir_un_test(tmp_path: Path) -> None:
     respuesta = ask.buscar(tmp_path, "q", top_n=5, encoder=encoder, reranker=prefiere_tests)
 
     assert [f.file for f, _ in respuesta.fragmentos] == ["mod.py", "tests/test_f.py"]
+
+
+def test_la_salida_explica_de_donde_sale_el_orden(tmp_path: Path) -> None:
+    """Con el reranker, una similitud más baja puede quedar arriba de una más
+    alta; la salida tiene que decir por qué, en texto y en JSON."""
+    (tmp_path / "mod.py").write_text("def f():\n    pass\n", encoding="utf-8")
+    encoder = _encoder_falso({"q": [1.0, 0.0], "def f():\n    pass": [1.0, 0.0]})
+    respuesta = ask.buscar(tmp_path, "q", top_n=1, encoder=encoder)
+
+    assert "reordenado por un reranker" in ask.to_texto(respuesta)
+    assert "reranker" in json.loads(ask.to_json(respuesta))["orden"]

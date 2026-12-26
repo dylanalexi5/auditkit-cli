@@ -32,6 +32,11 @@ _TOP_N = 5
 # que se midió.
 ADVERTENCIA = "esto te muestra dónde mirar, no te dice si algo es cierto"
 
+NOTA_DE_ORDEN = (
+    "orden: código del proyecto antes que tests, reordenado por un reranker; "
+    "la similitud es la coseno del embedding"
+)
+
 
 @dataclass(frozen=True)
 class Respuesta:
@@ -123,6 +128,9 @@ def to_texto(respuesta: Respuesta) -> str:
         return "\n".join(lineas)
 
     lineas.append(f"{respuesta.archivos_leidos} archivos indexados. Más relacionados:")
+    # Sin esta línea, una similitud más baja arriba de una más alta parece un
+    # error: el orden lo pone el reranker, la similitud es la del embedding.
+    lineas.append(f"({NOTA_DE_ORDEN})")
     lineas.append("")
     for fragmento, similitud in respuesta.fragmentos:
         # La similitud va cruda: es una distancia coseno, no una probabilidad
@@ -140,6 +148,7 @@ def to_json(respuesta: Respuesta) -> str:
     datos = {
         "pregunta": respuesta.pregunta,
         "advertencia": ADVERTENCIA,
+        "orden": NOTA_DE_ORDEN,
         "archivos_indexados": respuesta.archivos_leidos,
         "truncado": respuesta.truncado,
         "fragmentos": [
