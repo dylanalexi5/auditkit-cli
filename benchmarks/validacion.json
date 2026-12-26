@@ -1,0 +1,39 @@
+{
+  "nota": "Set de VALIDACIÓN para elegir cómo ordena --ask. Repos distintos de psf/requests, que queda como set de PRUEBA y se corre una sola vez al final. Las respuestas se fijaron leyendo el código en estos commits, antes de correr nada. 'archivos' lista los archivos aceptables cuando la respuesta vive repartida en dos.",
+  "repos": {
+    "click": {"url": "https://github.com/pallets/click", "commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0"},
+    "httpx": {"url": "https://github.com/encode/httpx", "commit": "e347fb5e93b91f7cf63a575f595f33db8d90fe20"}
+  },
+  "preguntas": [
+    {"id": "c1", "repo": "click", "es": "¿dónde le pide al usuario que confirme con sí o no?", "en": "where does it ask the user for a yes or no confirmation?", "archivos": ["src/click/termui.py"], "simbolo": "confirm"},
+    {"id": "c2", "repo": "click", "es": "¿dónde le pone color al texto con códigos ANSI?", "en": "where does it color text with ANSI codes?", "archivos": ["src/click/termui.py"], "simbolo": "style"},
+    {"id": "c3", "repo": "click", "es": "¿dónde quita los códigos de color del texto?", "en": "where does it strip ANSI color codes from text?", "archivos": ["src/click/termui.py", "src/click/_compat.py"], "simbolo": "unstyle"},
+    {"id": "c4", "repo": "click", "es": "¿dónde abre un editor de texto para que el usuario escriba?", "en": "where does it open a text editor for the user to type in?", "archivos": ["src/click/termui.py", "src/click/_termui_impl.py"], "simbolo": "edit"},
+    {"id": "c5", "repo": "click", "es": "¿dónde elige la carpeta de configuración de la aplicación según el sistema operativo?", "en": "where does it pick the application config folder for each operating system?", "archivos": ["src/click/utils.py"], "simbolo": "get_app_dir"},
+    {"id": "c6", "repo": "click", "es": "¿dónde valida que un número esté dentro de un rango?", "en": "where does it check that a number is within a range?", "archivos": ["src/click/types.py"], "simbolo": "_NumberRangeBase"},
+    {"id": "c7", "repo": "click", "es": "¿dónde convierte textos como \"yes\" o \"no\" a booleano?", "en": "where does it convert strings like \"yes\" or \"no\" to booleans?", "archivos": ["src/click/types.py"], "simbolo": "BoolParamType"},
+    {"id": "c8", "repo": "click", "es": "¿dónde verifica que exista la ruta de un archivo?", "en": "where does it check that a file path exists?", "archivos": ["src/click/types.py"], "simbolo": "Path"},
+    {"id": "c9", "repo": "click", "es": "¿dónde genera el script de autocompletado para bash?", "en": "where does it generate the bash completion script?", "archivos": ["src/click/shell_completion.py"], "simbolo": "BashComplete"},
+    {"id": "c10", "repo": "click", "es": "¿dónde lee el valor de un parámetro desde una variable de entorno?", "en": "where does it read a parameter value from an environment variable?", "archivos": ["src/click/core.py"], "simbolo": "resolve_envvar_value"},
+    {"id": "c11", "repo": "click", "es": "¿dónde muestra un texto largo con un paginador?", "en": "where does it show long text through a pager?", "archivos": ["src/click/termui.py", "src/click/_termui_impl.py"], "simbolo": "echo_via_pager"},
+    {"id": "c12", "repo": "click", "es": "¿dónde ejecuta un comando en las pruebas y captura su salida?", "en": "where does it invoke a command in tests and capture its output?", "archivos": ["src/click/testing.py"], "simbolo": "CliRunner"},
+    {"id": "c13", "repo": "click", "es": "¿dónde le da formato con sangría al texto de ayuda?", "en": "where does it format the help text with indentation?", "archivos": ["src/click/formatting.py"], "simbolo": "HelpFormatter"},
+    {"id": "c14", "repo": "click", "es": "¿dónde está definida la excepción para un uso incorrecto del comando?", "en": "where is the exception for incorrect command usage defined?", "archivos": ["src/click/exceptions.py"], "simbolo": "UsageError"},
+    {"id": "c15", "repo": "click", "es": "¿dónde está el decorador que agrega una opción a un comando?", "en": "where is the decorator that adds an option to a command?", "archivos": ["src/click/decorators.py"], "simbolo": "option"},
+    {"id": "h1", "repo": "httpx", "es": "¿dónde descomprime las respuestas con gzip?", "en": "where does it decompress gzip responses?", "archivos": ["httpx/_decoders.py"], "simbolo": "GZipDecoder"},
+    {"id": "h2", "repo": "httpx", "es": "¿dónde arma el contexto SSL?", "en": "where does it build the SSL context?", "archivos": ["httpx/_config.py"], "simbolo": "create_ssl_context"},
+    {"id": "h3", "repo": "httpx", "es": "¿dónde se configuran los tiempos de espera de conexión y de lectura?", "en": "where are the connect and read timeouts configured?", "archivos": ["httpx/_config.py"], "simbolo": "Timeout"},
+    {"id": "h4", "repo": "httpx", "es": "¿dónde se definen los límites de conexiones del pool?", "en": "where are the connection pool limits defined?", "archivos": ["httpx/_config.py"], "simbolo": "Limits"},
+    {"id": "h5", "repo": "httpx", "es": "¿dónde decide qué método HTTP usar al seguir una redirección?", "en": "where does it decide which HTTP method to use when following a redirect?", "archivos": ["httpx/_client.py"], "simbolo": "_redirect_method"},
+    {"id": "h6", "repo": "httpx", "es": "¿dónde une una URL relativa con una URL base?", "en": "where does it join a relative URL with a base URL?", "archivos": ["httpx/_urls.py", "httpx/_client.py"], "simbolo": "join"},
+    {"id": "h7", "repo": "httpx", "es": "¿dónde agrega o quita parámetros de la query string?", "en": "where does it add or remove query string parameters?", "archivos": ["httpx/_urls.py"], "simbolo": "QueryParams"},
+    {"id": "h8", "repo": "httpx", "es": "¿dónde divide el cuerpo de la respuesta en líneas?", "en": "where does it split the response body into lines?", "archivos": ["httpx/_decoders.py"], "simbolo": "LineDecoder"},
+    {"id": "h9", "repo": "httpx", "es": "¿dónde oculta las cabeceras sensibles al mostrarlas?", "en": "where does it hide sensitive headers when displaying them?", "archivos": ["httpx/_models.py"], "simbolo": "_obfuscate_sensitive_headers"},
+    {"id": "h10", "repo": "httpx", "es": "¿dónde adivina el tipo de contenido de un archivo que se sube?", "en": "where does it guess the content type of an uploaded file?", "archivos": ["httpx/_multipart.py"], "simbolo": "_guess_content_type"},
+    {"id": "h11", "repo": "httpx", "es": "¿dónde está la interfaz de línea de comandos?", "en": "where is the command-line interface?", "archivos": ["httpx/_main.py"], "simbolo": "main"},
+    {"id": "h12", "repo": "httpx", "es": "¿dónde comprueba si un host es una dirección IPv6?", "en": "where does it check whether a host is an IPv6 address?", "archivos": ["httpx/_utils.py"], "simbolo": "is_ipv6_hostname"},
+    {"id": "h13", "repo": "httpx", "es": "¿dónde calcula la longitud del cuerpo multipart?", "en": "where does it compute the length of a multipart body?", "archivos": ["httpx/_multipart.py"], "simbolo": "get_content_length"},
+    {"id": "h14", "repo": "httpx", "es": "¿dónde lee las credenciales del archivo .netrc?", "en": "where does it read credentials from the .netrc file?", "archivos": ["httpx/_auth.py"], "simbolo": "NetRCAuth"},
+    {"id": "h15", "repo": "httpx", "es": "¿dónde descarga una respuesta a un archivo desde la línea de comandos?", "en": "where does the command line download a response to a file?", "archivos": ["httpx/_main.py"], "simbolo": "download_response"}
+  ]
+}
