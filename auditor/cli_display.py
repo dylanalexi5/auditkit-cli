@@ -57,7 +57,7 @@ def _recortar(nota: str) -> str:
     return "\n".join(
         [
             *lineas[:_MAX_LINEAS_NOTA],
-            f"[dim](+{sobran} línea{plural} — usá --json para el detalle)[/dim]",
+            f"[dim](+{sobran} línea{plural} — usa --json para el detalle)[/dim]",
         ]
     )
 
@@ -173,6 +173,6 @@ class Display:
                 tabla.add_row(nombre, veredicto, Text("(sin evidencia)", style="dim"))
 
         for nombre in report.skipped_verifiers:
-            tabla.add_row(nombre, "⏸️  [dim]no ejecutado[/dim]", Text("pasá --run-tests", style="dim"))
+            tabla.add_row(nombre, "⏸️  [dim]no ejecutado[/dim]", Text("pasa --run-tests", style="dim"))
 
         self.salida.print(tabla)
