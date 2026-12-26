@@ -32,7 +32,7 @@ def to_markdown(report: AuditReport, repo_label: str) -> str:
 
     for name in report.skipped_verifiers:
         lines.append(f"## {name} ⏸️ no ejecutado")
-        lines.append("- pasá --run-tests (o confirmá interactivamente) para incluirlo")
+        lines.append("- pasa --run-tests (o confirma interactivamente) para incluirlo")
         lines.append("")
 
     return "\n".join(lines).rstrip() + "\n"

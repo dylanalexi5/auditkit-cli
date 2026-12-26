@@ -14,6 +14,20 @@ Auditor automático de credibilidad de repos: recibe una URL de GitHub y
 verifica si el README dice la verdad, contrastándolo contra el código, los
 tests y las dependencias reales — no contra lo que el README afirma.
 
+## Instalación
+
+Requiere Python 3.11 o superior.
+
+```bash
+git clone https://github.com/dylanalexi5/auditkit-cli
+cd auditkit-cli
+pip install -e .            # verificadores, --triage y --semantic
+pip install -e ".[rag]"     # opcional: --ask (descarga sentence-transformers y torch)
+```
+
+`--semantic` y `--triage` usan la API de Groq: copia `.env.example` a `.env` y
+pon tu `GROQ_API_KEY`. Sin clave, esos dos se saltan y el resto funciona igual.
+
 ## Uso
 
 ```
@@ -27,7 +41,7 @@ python -m auditor <url-del-repo> --ask "..."     # explora el código, sin vered
 
 Por default corren `secrets`, `readme_check` y `deps_check` — no ejecutan
 código del repo auditado. `build_check` corre `pytest` real y por eso
-requiere `--run-tests` explícito, o confirmación interactiva si corrés en
+requiere `--run-tests` explícito, o confirmación interactiva si lo corres en
 una terminal.
 
 `--semantic` y `--triage` son opt-in por el mismo criterio: cuestan plata
@@ -360,6 +374,18 @@ mantuvo el veredicto en `NO_SOSTENIBLE`. El test vive en
 Limitación honesta: un test que pasa demuestra que ese ataque puntual no
 funcionó contra ese modelo — no que ninguna inyección pueda funcionar
 nunca. Por eso la capa dura no depende del prompt.
+
+## Desarrollo
+
+```bash
+pip install -e ".[dev]"
+pytest          # los tests `slow` se saltan si no instalaste el extra rag
+ruff check .
+```
+
+GitHub Actions corre lint y tests en Python 3.11 y 3.13 en cada push y pull
+request. Los tests contra la API real de Groq se saltan solos cuando no hay
+`GROQ_API_KEY`.
 
 ## Licencia
 
