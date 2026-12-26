@@ -95,18 +95,25 @@ def _encoder_de_ask():
     return embedding_index._encoder()
 
 
+def _reranker_de_ask():
+    """Mismo criterio que `_encoder_de_ask`: si el reranker no carga, se sabe
+    antes de trocear el repo."""
+    return embedding_index._reranker()
+
+
 def _responder_pregunta(repo_path: Path, pregunta: str, como_json: bool) -> int:
     """`--ask` corta el flujo de auditoría: no corre verificadores, no arma
     reporte y no emite veredicto (ADR 0005). La pregunta es exploratoria."""
     try:
         encoder = _encoder_de_ask()
+        reranker = _reranker_de_ask()
     except ModeloNoDisponibleError as exc:
         # Degradar en silencio a una lista vacía sería peor que fallar: se
         # leería como "no hay nada que ver acá".
         print(str(exc), file=sys.stderr)
         return 1
 
-    respuesta = ask.buscar(repo_path, pregunta, encoder=encoder)
+    respuesta = ask.buscar(repo_path, pregunta, encoder=encoder, reranker=reranker)
     print(ask.to_json(respuesta) if como_json else ask.to_texto(respuesta))
     return 0
 

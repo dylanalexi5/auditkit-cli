@@ -4,14 +4,12 @@ name: bench-ask-experimento
 # (benchmarks/validacion.json: click y httpx). No corre las preguntas de
 # psf/requests, que son el set de prueba: esas las corre `bench-ask` con la
 # variante que gane acá.
+#
+# Solo a mano: tarda más de una hora (bge-m3 en CPU) y ya corrió para elegir
+# el orden actual (PR #30). Se vuelve a correr cuando se quiera probar otra
+# variante.
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [master]
-    paths:
-      - "benchmarks/experimentar.py"
-      - "benchmarks/validacion.json"
-      - ".github/workflows/bench-ask-experimento.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

@@ -39,8 +39,31 @@ from typing import Protocol
 _MODELO = "paraphrase-multilingual-MiniLM-L12-v2"
 
 
+# Reranker: un cross-encoder lee la pregunta y cada candidato JUNTOS y les da
+# un puntaje. Es más fino que comparar dos vectores calculados por separado,
+# y más caro, así que solo reordena los primeros `_RERANK_N` del embedding.
+# Elegido midiendo sobre el set de validación (click y httpx, 30 preguntas en
+# dos idiomas, `benchmarks/experimentar.py`), archivo correcto en el primer
+# lugar:
+#
+#   variante                                             español  inglés
+#   código crudo (como antes)                              13/30   17/30
+#   + encabezado y docstring + tests al final              17/30   24/30
+#   + este reranker sobre los 30 primeros                  26/30   28/30
+#   bge-m3 (2.2 GB) + encabezado + tests al final          26/30   29/30
+#
+# bge-m3 empata pero tardó 22 minutos en embeber los 3.426 fragmentos en el
+# runner de CI, contra ~2 del modelo actual: no cabe en una pregunta.
+_RERANKER = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+_RERANK_N = 30
+
+
 class Encoder(Protocol):
     def __call__(self, textos: list[str]): ...
+
+
+class Reranker(Protocol):
+    def __call__(self, consulta: str, textos: list[str]) -> list[float]: ...
 
 
 class ModeloNoDisponibleError(RuntimeError):
@@ -101,6 +124,53 @@ def _encoder() -> Encoder:
                 f"no se pudo cargar el modelo de embeddings '{_MODELO}': {exc}"
             ) from exc
     return _encoder_cacheado
+
+
+_reranker_cacheado: Reranker | None = None
+
+
+def _cargar_reranker() -> Reranker:
+    """Carga el cross-encoder. Aislada para sustituirla en los tests."""
+    os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+    os.environ.setdefault("HF_HUB_VERBOSITY", "error")
+
+    from sentence_transformers import CrossEncoder
+
+    modelo = CrossEncoder(_RERANKER, max_length=512)
+
+    def puntuar(consulta: str, textos: list[str]) -> list[float]:
+        pares = [(consulta, t) for t in textos]
+        return [float(s) for s in modelo.predict(pares, batch_size=16)]
+
+    return puntuar
+
+
+def _reranker() -> Reranker:
+    """Una sola carga por proceso, y el mismo error tipado que el encoder."""
+    global _reranker_cacheado
+    if _reranker_cacheado is None:
+        try:
+            _reranker_cacheado = _cargar_reranker()
+        except Exception as exc:
+            raise ModeloNoDisponibleError(
+                f"no se pudo cargar el modelo de reranking '{_RERANKER}': {exc}"
+            ) from exc
+    return _reranker_cacheado
+
+
+def reordenar(
+    consulta: str, candidatos: list[str], reranker: Reranker | None = None
+) -> list[int]:
+    """Índices de `candidatos` de mayor a menor puntaje del reranker.
+
+    Con `candidatos` vacío no carga el modelo. El orden es estable: a igual
+    puntaje se respeta el orden de entrada.
+    """
+    if not candidatos:
+        return []
+    puntuar = reranker if reranker is not None else _reranker()
+    puntajes = puntuar(consulta, candidatos)
+    return sorted(range(len(candidatos)), key=lambda i: -puntajes[i])
 
 
 def _normalizar(vectores):

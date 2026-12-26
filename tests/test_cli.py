@@ -130,6 +130,14 @@ def _fake_clone_con_codigo(_url: str, dest: Path) -> None:
     (dest / "mod.py").write_text("def reintentar(req):\n    pass\n", encoding="utf-8")
 
 
+@pytest.fixture(autouse=True)
+def _reranker_identidad(monkeypatch: pytest.MonkeyPatch):
+    """Ningún test de `--ask` acá carga el reranker real."""
+    monkeypatch.setattr(
+        cli, "_reranker_de_ask", lambda: lambda _q, textos: [-i for i in range(len(textos))]
+    )
+
+
 def _encoder_constante(_textos):
     import numpy as np
 
@@ -280,3 +288,20 @@ def test_el_prompt_de_confirmacion_no_cae_en_la_salida(
     capturado = capsys.readouterr()
     assert capturado.out == ""
     assert "Confirmás" in capturado.err
+
+
+def test_ask_con_el_reranker_no_disponible_falla_explicito(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    monkeypatch.setattr(cli, "_clone", _fake_clone_con_codigo)
+    monkeypatch.setattr(cli, "_encoder_de_ask", lambda: _encoder_constante)
+
+    def _sin_reranker():
+        raise cli.ModeloNoDisponibleError("no se pudo cargar el modelo de reranking")
+
+    monkeypatch.setattr(cli, "_reranker_de_ask", _sin_reranker)
+
+    exit_code = cli.main(["https://github.com/octocat/Hello-World", "--ask", "x"])
+
+    assert exit_code == 1
+    assert "no se pudo cargar el modelo de reranking" in capsys.readouterr().err

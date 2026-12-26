@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from auditor.core.repo_context import RepoContext, declarado_como
+import pytest
+
+from auditor.core.repo_context import RepoContext, declarado_como, is_test_code_path
 
 
 def test_from_path_parses_requirements_txt(tmp_path: Path) -> None:
@@ -76,3 +78,24 @@ def test_declarado_como_es_none_si_el_paquete_mapeado_no_esta_declarado() -> Non
 
 def test_declarado_como_es_none_sin_mapeo_conocido() -> None:
     assert declarado_como("modulo_sin_mapeo", frozenset({"modulo_sin_mapeo"})) is None
+
+
+@pytest.mark.parametrize(
+    ("ruta", "esperado"),
+    [
+        ("tests/test_auth.py", True),
+        ("tests/client/helpers.py", True),
+        ("test/x.py", True),
+        ("src/pkg/tests/conftest.py", True),
+        ("conftest.py", True),
+        ("pkg/test_utils.py", True),
+        ("pkg/utils_test.py", True),
+        # Código de la librería que habla de tests, no tests:
+        ("src/click/testing.py", False),
+        ("src/requests/adapters.py", False),
+        ("pkg/contest.py", False),
+        ("tests.py", False),
+    ],
+)
+def test_is_test_code_path(ruta: str, esperado: bool) -> None:
+    assert is_test_code_path(tuple(ruta.split("/"))) is esperado
