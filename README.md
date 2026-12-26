@@ -178,24 +178,29 @@ Pregunta: "¿dónde maneja reintentos de conexión?"
 (esto te muestra dónde mirar, no te dice si algo es cierto)
 
 37 archivos indexados. Más relacionados:
+(orden: código del proyecto antes que tests, reordenado por un reranker; la similitud es la coseno del embedding)
 
-  src/requests/adapters.py:158  (similitud 0.324)
-      class HTTPAdapter(BaseAdapter):
-  tests/test_lowlevel.py:313  (similitud 0.303)
-      def redirect_resp_handler(sock):
-  tests/test_requests.py:1212  (similitud 0.269)
-      def hook1(*args, **kwargs):
-  tests/test_lowlevel.py:308  (similitud 0.265)
-      def test_redirect_rfc1808_to_non_ascii_location():
-  tests/test_requests.py:1215  (similitud 0.263)
-      def hook2(*args, **kwargs):
+  src/requests/adapters.py:1  (similitud 0.254)
+      (módulo) requests.adapters
+  src/requests/sessions.py:888  (similitud 0.291)
+      def mount(self, prefix: str, adapter: BaseAdapter) -> None:
+  src/requests/sessions.py:334  (similitud 0.216)
+      def rebuild_proxies(
+  src/requests/adapters.py:555  (similitud 0.316)
+      def close(self) -> None:
+  src/requests/sessions.py:395  (similitud 0.237)
+      class Session(SessionRedirectMixin):
 ```
 
 Salida real y completa, de la corrida del workflow `bench-ask` del 26 de
 diciembre de 2026 (sentence-transformers 6.3.0, torch 2.16.0 CPU). El primer
-resultado es el correcto; los otros cuatro son tests que hablan de
-redirecciones y hooks. Eso es lo que significa "dónde mirar": la lista se lee
-de arriba hacia abajo y quien pregunta descarta lo que no sirve.
+lugar es el archivo correcto, `adapters.py`, por su fragmento de módulo; la
+clase que contesta, `HTTPAdapter` (donde vive `max_retries`), no entra en los
+cinco. Antes de los cambios del [ADR 0007](docs/adr/0007-orden-de-ask.md) el
+primer lugar era `HTTPAdapter` y los otros cuatro eran tests; ahora no hay
+tests, pero el símbolo exacto se perdió en este caso. Eso es lo que significa
+"dónde mirar": la lista se lee de arriba hacia abajo y quien pregunta
+descarta lo que no sirve.
 
 Busca en el código los fragmentos —funciones, métodos, clases— más
 relacionados con una pregunta en lenguaje natural, y los lista con
@@ -211,8 +216,9 @@ relacionados con una pregunta en lenguaje natural, y los lista con
   la respuesta. Si los fragmentos no tienen que ver, eso también es
   información: significa que el repo no habla de eso donde el modelo lo
   esperaba, no que la funcionalidad no exista.
-- **No hay LLM en este camino.** Embeddings, producto punto y un `argsort`.
-  A nadie se le pregunta si algo es verdad.
+- **No hay LLM en este camino.** Embeddings, producto punto, un `argsort` y
+  un reranker que puntúa pares (pregunta, fragmento) sin generar texto. A
+  nadie se le pregunta si algo es verdad.
 
 Ese recorte no es modestia: es el resultado de haber medido lo contrario. Un
 diseño anterior sí convertía "esto es lo más parecido" en "esto contradice lo
@@ -221,16 +227,20 @@ hallazgos nuevos de los cuales **los 18 eran falsos**
 ([ADR 0003](docs/adr/0003-rag-agente-triage.md)). La similitud coseno
 encuentra el texto del mismo tema, no el que refuta.
 
-**Costo.** Es opt-in porque es caro: ~21s sobre `psf/requests` (4.7s de
-import, 4.4s de cargar el modelo, 12.3s de embeber 807 fragmentos). Sin
-`--ask` no se importa nada, y dentro de `--ask` el modelo no se carga si el
-repo no tiene un solo fragmento indexable.
+**Costo.** Es opt-in porque es caro. Antes del reranker, ~21s sobre
+`psf/requests` (4.7s de import, 4.4s de cargar el modelo, 12.3s de embeber
+807 fragmentos, medido en una PC). El reranker agrega un segundo modelo, que
+se baja la primera vez, y unos 4 s por pregunta en el runner de CI. Sin
+`--ask` no se importa nada, y dentro de `--ask` los modelos no se cargan si
+el repo no tiene un solo fragmento indexable.
 
 **La similitud va cruda, sin porcentaje.** Es una distancia coseno, no una
-probabilidad de que la respuesta sea correcta.
+probabilidad de que la respuesta sea correcta. El orden no sale de ella sino
+del reranker, y la salida lo dice.
 
 Diseño, elección del modelo y mediciones en
-[docs/adr/0005-comando-ask.md](docs/adr/0005-comando-ask.md).
+[docs/adr/0005-comando-ask.md](docs/adr/0005-comando-ask.md); cómo se eligió
+el orden actual, en [docs/adr/0007-orden-de-ask.md](docs/adr/0007-orden-de-ask.md).
 
 ### Cuánto acierta `--ask`
 
@@ -238,34 +248,36 @@ Medido con 20 preguntas de respuesta conocida sobre `psf/requests` en un
 commit fijo (`76dfda3`), cada una en español y en inglés
 ([benchmarks/](benchmarks/)). La respuesta esperada se fijó leyendo el código
 antes de correr, y el criterio también: **acierto = el archivo esperado
-aparece entre los 5 fragmentos que devuelve `--ask`**. Las preguntas 1 a 5
-son las del [ADR 0005](docs/adr/0005-comando-ask.md), con las que se eligió
-el modelo; las 15 restantes son nuevas y no se usaron para elegir nada, así
-que son la cifra honesta.
+aparece entre los 5 fragmentos que devuelve `--ask`**; además se cuentan el
+archivo en el primer lugar y el símbolo exacto entre los 5.
 
-| | español | inglés |
-|---|---|---|
-| Archivo en el top 5, las 20 | 17/20 | 18/20 |
-| — las 5 del ADR 0005 | 5/5 | 5/5 |
-| — las 15 nuevas | **12/15** | **13/15** |
-| Archivo en el primer lugar | 9/20 | 12/20 |
-| Símbolo exacto en el top 5 | 9/20 | 12/20 |
+| | español antes | **español ahora** | inglés antes | **inglés ahora** |
+|---|---|---|---|---|
+| Archivo en el primer lugar | 9/20 | **17/20** | 12/20 | **17/20** |
+| Archivo en el top 5 | 17/20 | **20/20** | 18/20 | **20/20** |
+| — las 15 preguntas nuevas | 12/15 | 15/15 | 13/15 | 15/15 |
+| Símbolo exacto en el top 5 | 9/20 | 13/20 | 12/20 | 19/20 |
 
-Las que falla: "¿dónde lanza un error si la respuesta es 4xx o 5xx?"
-(`raise_for_status`) y "¿dónde asocia los códigos de estado HTTP con
-nombres?" (`status_codes.py`) en los dos idiomas, y la del archivo `.netrc`
-solo en español. En la de `.netrc` los cinco lugares son tests, y en la de
-4xx/5xx cuatro de cinco: tests que nombran lo mismo que la pregunta. El
-modelo encuentra el texto del mismo tema, y los tests hablan mucho del tema.
+**Cómo se llegó, sin ajustar al examen.** Las 20 de `requests` ya se habían
+mirado, así que no se usaron para elegir. Las variantes (texto del
+fragmento, cuatro modelos, tests al final, BM25 híbrido, dos rerankers) se
+compararon sobre un **set de validación aparte**: 30 preguntas sobre
+`pallets/click` y `encode/httpx` (`benchmarks/validacion.json`), donde el
+primer lugar pasó de 13/30 a 26/30 en español y de 17/30 a 28/30 en inglés.
+Con la variante ganadora se corrió `requests` **una sola vez**: esa es la
+columna "ahora". El detalle está en el
+[ADR 0007](docs/adr/0007-orden-de-ask.md).
 
-Lectura corta: el archivo correcto casi siempre está en la lista, pero menos
-de la mitad de las veces (en español) está primero. Por eso la salida son
-cinco lugares y no uno.
+Lo que queda flojo: el **símbolo exacto en español** (13/20). El archivo
+aparece, pero no siempre la clase o función que contesta; en el demo de
+arriba, por ejemplo, entra por su fragmento de módulo. El set de validación
+medía solo archivos, así que lo siguiente es medir símbolos ahí antes de
+tocar nada más.
 
-Salida de una corrida real del workflow `bench-ask` (GitHub Actions, 26 de
-diciembre de 2026, sentence-transformers 6.3.0, torch 2.16.0 CPU, 996 s para
-las 40 preguntas). Para repetirla: `pip install -e ".[rag]"` y
-`python benchmarks/medir_ask.py`.
+Salida de corridas reales en GitHub Actions (26 de diciembre de 2026,
+sentence-transformers 6.3.0, torch 2.16.0 CPU): workflow `bench-ask` para
+`requests` y `bench-ask-experimento` para la validación. Para repetir la
+prueba: `pip install -e ".[rag]"` y `python benchmarks/medir_ask.py`.
 
 ### Cómo funciona `--ask` (RAG)
 
@@ -281,8 +293,9 @@ flowchart LR
     C --> F["code_chunks.extraer()<br/>funciones, métodos y clases<br/>leídos con ast"]
     P["Pregunta en<br/>lenguaje natural"] --> E
     F --> E["embedding_index.rankear()<br/>embeddings con<br/>paraphrase-multilingual-MiniLM-L12-v2"]
-    E --> S["similitud coseno<br/>producto punto + argsort"]
-    S --> T["top 5 con archivo:línea<br/>y similitud cruda"]
+    E --> S["similitud coseno<br/>producto punto + argsort<br/>tests al final"]
+    S --> R["reranker sobre los 30 primeros<br/>mmarco-mMiniLMv2-L12-H384"]
+    R --> T["top 5 con archivo:línea<br/>y similitud cruda"]
     T --> H["la persona lee y decide<br/>(sin LLM, sin veredicto)"]
 ```
 
@@ -290,24 +303,33 @@ Paso a paso, con el archivo donde vive cada parte:
 
 1. **Trocear el código** — `auditor/core/code_chunks.py`. Recorre los `.py`
    del repo clonado, los parsea con `ast` y saca un fragmento por cada
-   función, método o clase, con su `archivo:línea`, su firma y hasta 1.500
-   caracteres de texto. Se saltean los `.py` que no parsean y los que viven
-   en `tests/data/` o `tests/fixtures/`, que son datos de prueba y no código
-   del proyecto. El corpus tiene un tope de 3.000 fragmentos; si se corta, la
-   salida lo avisa.
+   función, método o clase (con su nombre calificado, `Clase.metodo`), más
+   uno por módulo con su docstring y sus constantes. Cada fragmento lleva su
+   `archivo:línea`, su firma y hasta 1.500 caracteres. Se saltean los `.py`
+   que no parsean y los que viven en `tests/data/` o `tests/fixtures/`, que
+   son datos de prueba y no código del proyecto. El corpus tiene un tope de
+   3.000 fragmentos; si se corta, la salida lo avisa.
 2. **Embeber** — `auditor/core/embedding_index.py`. La pregunta y cada
    fragmento pasan por el mismo modelo, `paraphrase-multilingual-MiniLM-L12-v2`
-   (multilingüe, elegido midiendo español contra inglés). Los vectores se
-   normalizan para que el producto punto sea igual a la similitud coseno.
-3. **Ordenar** — mismo módulo, `rankear()`. Un producto punto contra todos
-   los fragmentos y un `argsort`. **No hay umbral**: se devuelven los 5 más
-   parecidos y el lector ve el orden.
+   (multilingüe, elegido midiendo español contra inglés). Lo que ve el modelo
+   no es el código pelado: va primero un encabezado con la ruta, el nombre
+   (también partido en palabras: `raise_for_status` → `raise for status`) y
+   el docstring, porque el modelo lee solo 128 tokens y trunca por el final.
+   Los vectores se normalizan para que el producto punto sea igual a la
+   similitud coseno.
+3. **Ordenar** — `rankear()` hace un producto punto contra todos los
+   fragmentos y un `argsort`; después `auditor/ask.py` pone el código del
+   proyecto antes que los tests (sin sacarlos), y un reranker
+   (`cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, también multilingüe)
+   reordena los 30 primeros leyendo pregunta y fragmento juntos. **No hay
+   umbral**: se devuelven los 5 primeros y el lector ve el orden.
 4. **Mostrar** — `auditor/ask.py`. Imprime cada fragmento con `archivo:línea`,
-   la firma y la similitud cruda, siempre con la misma advertencia. Con
-   `--json` sale la misma información en JSON.
+   la firma y la similitud cruda, siempre con la misma advertencia y una
+   línea que dice de dónde sale el orden. Con `--json` sale la misma
+   información en JSON.
 
-Dos detalles de costo: sin `--ask` no se importa nada de esto, y el modelo no
-se carga si el repo no tiene ningún fragmento indexable.
+Dos detalles de costo: sin `--ask` no se importa nada de esto, y los modelos
+no se cargan si el repo no tiene ningún fragmento indexable.
 
 ## Seguridad
 
