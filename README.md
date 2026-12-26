@@ -167,8 +167,21 @@ Pregunta: "¿dónde maneja reintentos de conexión?"
 
   src/requests/adapters.py:158  (similitud 0.324)
       class HTTPAdapter(BaseAdapter):
-  ...
+  tests/test_lowlevel.py:313  (similitud 0.303)
+      def redirect_resp_handler(sock):
+  tests/test_requests.py:1212  (similitud 0.269)
+      def hook1(*args, **kwargs):
+  tests/test_lowlevel.py:308  (similitud 0.265)
+      def test_redirect_rfc1808_to_non_ascii_location():
+  tests/test_requests.py:1215  (similitud 0.263)
+      def hook2(*args, **kwargs):
 ```
+
+Salida real y completa, de la corrida del workflow `bench-ask` del 26 de
+diciembre de 2026 (sentence-transformers 6.3.0, torch 2.16.0 CPU). El primer
+resultado es el correcto; los otros cuatro son tests que hablan de
+redirecciones y hooks. Eso es lo que significa "dónde mirar": la lista se lee
+de arriba hacia abajo y quien pregunta descarta lo que no sirve.
 
 Busca en el código los fragmentos —funciones, métodos, clases— más
 relacionados con una pregunta en lenguaje natural, y los lista con
@@ -204,6 +217,41 @@ probabilidad de que la respuesta sea correcta.
 
 Diseño, elección del modelo y mediciones en
 [docs/adr/0005-comando-ask.md](docs/adr/0005-comando-ask.md).
+
+### Cuánto acierta `--ask`
+
+Medido con 20 preguntas de respuesta conocida sobre `psf/requests` en un
+commit fijo (`76dfda3`), cada una en español y en inglés
+([benchmarks/](benchmarks/)). La respuesta esperada se fijó leyendo el código
+antes de correr, y el criterio también: **acierto = el archivo esperado
+aparece entre los 5 fragmentos que devuelve `--ask`**. Las preguntas 1 a 5
+son las del [ADR 0005](docs/adr/0005-comando-ask.md), con las que se eligió
+el modelo; las 15 restantes son nuevas y no se usaron para elegir nada, así
+que son la cifra honesta.
+
+| | español | inglés |
+|---|---|---|
+| Archivo en el top 5, las 20 | 17/20 | 18/20 |
+| — las 5 del ADR 0005 | 5/5 | 5/5 |
+| — las 15 nuevas | **12/15** | **13/15** |
+| Archivo en el primer lugar | 9/20 | 12/20 |
+| Símbolo exacto en el top 5 | 9/20 | 12/20 |
+
+Las que falla: "¿dónde lanza un error si la respuesta es 4xx o 5xx?"
+(`raise_for_status`) y "¿dónde asocia los códigos de estado HTTP con
+nombres?" (`status_codes.py`) en los dos idiomas, y la del archivo `.netrc`
+solo en español. En la de `.netrc` los cinco lugares son tests, y en la de
+4xx/5xx cuatro de cinco: tests que nombran lo mismo que la pregunta. El
+modelo encuentra el texto del mismo tema, y los tests hablan mucho del tema.
+
+Lectura corta: el archivo correcto casi siempre está en la lista, pero menos
+de la mitad de las veces (en español) está primero. Por eso la salida son
+cinco lugares y no uno.
+
+Salida de una corrida real del workflow `bench-ask` (GitHub Actions, 26 de
+diciembre de 2026, sentence-transformers 6.3.0, torch 2.16.0 CPU, 996 s para
+las 40 preguntas). Para repetirla: `pip install -e ".[rag]"` y
+`python benchmarks/medir_ask.py`.
 
 ### Cómo funciona `--ask` (RAG)
 

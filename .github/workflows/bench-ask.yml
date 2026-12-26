@@ -1,0 +1,72 @@
+name: bench-ask
+
+# Corre la medición de `--ask` (benchmarks/medir_ask.py) y un demo del comando
+# con el modelo real. Va aparte de `tests` porque instala el extra `[rag]`
+# (torch, ~2 GB de descarga) y baja el modelo de HuggingFace: no prueba lógica
+# del proyecto, mide qué tan bien recupera. Por eso no corre en cada PR, solo
+# cuando cambian las preguntas, el script o este archivo, o a mano.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [master]
+    paths:
+      - "benchmarks/**"
+      - ".github/workflows/bench-ask.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Instalar con el extra rag
+        # torch de la rueda solo-CPU: el runner no tiene GPU y la rueda de
+        # PyPI arrastra ~2 GB de librerías de CUDA que no se usarían.
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[rag]"
+          pip list 2>/dev/null | grep -i -E "^(torch|sentence-transformers|transformers|huggingface)" | tee versiones.txt
+
+      - name: Demo de --ask
+        run: |
+          python -m auditor https://github.com/psf/requests --ask "¿dónde maneja reintentos de conexión?" | tee demo.txt
+
+      - name: Medir
+        run: |
+          python benchmarks/medir_ask.py --salida resultado.json | tee medicion.txt
+
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "## Versiones"; echo '```'; cat versiones.txt 2>/dev/null; echo '```'
+            echo "## Demo"; echo '```'; cat demo.txt 2>/dev/null; echo '```'
+            echo "## Medición"; echo '```'; cat medicion.txt 2>/dev/null; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Las líneas de resumen también como anotaciones: se leen por la API
+          # sin bajar el log entero.
+          grep '^{' medicion.txt 2>/dev/null | while read -r linea; do echo "::notice title=medir_ask::$linea"; done || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bench-ask
+          path: |
+            versiones.txt
+            demo.txt
+            medicion.txt
+            resultado.json
+          if-no-files-found: ignore
