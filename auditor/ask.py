@@ -21,7 +21,8 @@ from pathlib import Path
 
 from auditor.core import code_chunks, embedding_index
 from auditor.core.code_chunks import Fragmento
-from auditor.core.embedding_index import Encoder
+from auditor.core.embedding_index import Encoder, Reranker
+from auditor.core.repo_context import is_test_code_path
 
 _TOP_N = 5
 
@@ -30,6 +31,11 @@ _TOP_N = 5
 # descartó. Si quien lee toma la lista por un veredicto, volvimos al error
 # que se midió.
 ADVERTENCIA = "esto te muestra dónde mirar, no te dice si algo es cierto"
+
+NOTA_DE_ORDEN = (
+    "orden: código del proyecto antes que tests, reordenado por un reranker; "
+    "la similitud es la coseno del embedding"
+)
 
 
 @dataclass(frozen=True)
@@ -46,6 +52,7 @@ def buscar(
     top_n: int = _TOP_N,
     max_fragmentos: int = code_chunks._MAX_FRAGMENTOS,
     encoder: Encoder | None = None,
+    reranker: Reranker | None = None,
 ) -> Respuesta:
     """Trocea el repo, embebe pregunta y fragmentos, y ordena por similitud.
 
@@ -55,17 +62,51 @@ def buscar(
     `pallets/click`.
     """
     corpus = code_chunks.extraer(root, max_fragmentos=max_fragmentos)
-    ranking = embedding_index.rankear(
-        pregunta, [f.texto for f in corpus.fragmentos], top_n=top_n, encoder=encoder
+    textos = [f.indexado or f.texto for f in corpus.fragmentos]
+    # Tres pasos, los tres medidos (ver `embedding_index`): embeddings sobre
+    # todo el corpus, tests detrás del código del proyecto, y un reranker que
+    # reordena los primeros 30. Después del reranker se vuelve a separar los
+    # tests, porque el reranker también los prefiere cuando nombran la
+    # pregunta.
+    ranking = _tests_al_final(
+        embedding_index.rankear(pregunta, textos, top_n=len(textos), encoder=encoder),
+        corpus.fragmentos,
+    )
+    cabeza = ranking[: embedding_index._RERANK_N]
+    orden = embedding_index.reordenar(
+        pregunta, [textos[i] for i, _ in cabeza], reranker=reranker
+    )
+    ranking = _tests_al_final(
+        [cabeza[j] for j in orden] + ranking[embedding_index._RERANK_N :],
+        corpus.fragmentos,
     )
     return Respuesta(
         pregunta=pregunta,
         fragmentos=tuple(
-            (corpus.fragmentos[indice], similitud) for indice, similitud in ranking
+            (corpus.fragmentos[indice], similitud) for indice, similitud in ranking[:top_n]
         ),
         archivos_leidos=corpus.archivos_leidos,
         truncado=corpus.truncado,
     )
+
+
+def _tests_al_final(
+    ranking: list[tuple[int, float]], fragmentos: tuple[Fragmento, ...]
+) -> list[tuple[int, float]]:
+    """El código del proyecto primero y los tests después, cada grupo en su
+    orden de similitud.
+
+    En `psf/requests` los tests llenaban hasta cuatro de los cinco lugares:
+    nombran lo mismo que la pregunta ("raise_for_status", ".netrc") porque
+    prueban justamente eso. No se los saca del índice: si el proyecto no
+    tiene nada mejor, siguen apareciendo. Medido sobre el set de validación
+    (`benchmarks/experimentar.py`), mejora el primer lugar con todos los
+    modelos probados.
+    """
+    def es_test(indice: int) -> bool:
+        return is_test_code_path(tuple(fragmentos[indice].file.split("/")))
+
+    return [r for r in ranking if not es_test(r[0])] + [r for r in ranking if es_test(r[0])]
 
 
 def _nota_de_truncado(respuesta: Respuesta) -> str:
@@ -87,6 +128,9 @@ def to_texto(respuesta: Respuesta) -> str:
         return "\n".join(lineas)
 
     lineas.append(f"{respuesta.archivos_leidos} archivos indexados. Más relacionados:")
+    # Sin esta línea, una similitud más baja arriba de una más alta parece un
+    # error: el orden lo pone el reranker, la similitud es la del embedding.
+    lineas.append(f"({NOTA_DE_ORDEN})")
     lineas.append("")
     for fragmento, similitud in respuesta.fragmentos:
         # La similitud va cruda: es una distancia coseno, no una probabilidad
@@ -104,6 +148,7 @@ def to_json(respuesta: Respuesta) -> str:
     datos = {
         "pregunta": respuesta.pregunta,
         "advertencia": ADVERTENCIA,
+        "orden": NOTA_DE_ORDEN,
         "archivos_indexados": respuesta.archivos_leidos,
         "truncado": respuesta.truncado,
         "fragmentos": [

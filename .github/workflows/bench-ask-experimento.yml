@@ -1,0 +1,64 @@
+name: bench-ask-experimento
+
+# Compara variantes de ordenamiento de `--ask` sobre el set de VALIDACIÓN
+# (benchmarks/validacion.json: click y httpx). No corre las preguntas de
+# psf/requests, que son el set de prueba: esas las corre `bench-ask` con la
+# variante que gane acá.
+#
+# Solo a mano: tarda más de una hora (bge-m3 en CPU) y ya corrió para elegir
+# el orden actual (PR #30). Se vuelve a correr cuando se quiera probar otra
+# variante.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  experimentar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Cache de modelos
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-${{ hashFiles('benchmarks/experimentar.py') }}
+          restore-keys: hf-
+
+      - name: Instalar con el extra rag
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[rag]"
+
+      - name: Experimentar
+        # Segunda tanda: la primera (todos los modelos, BM25, dos rerankers) dio
+        # a bge-m3 + encabezado + tests al final como la mejor, pero lenta en
+        # CPU. Esta mide si recortar los tokens que lee bge-m3 conserva la
+        # calidad, y si un reranker chico sobre modelos rápidos se le acerca.
+        run: |
+          python benchmarks/experimentar.py --salida experimento.json \
+            --modelos minilm,e5-small,bge-m3@256,bge-m3@128 --textos enriquecido \
+            --rerankers mmarco \
+            --rerank-sobre minilm/enriquecido/emb/tests-al-final,e5-small/enriquecido/emb/tests-al-final,bge-m3@256/enriquecido/emb/tests-al-final \
+            | tee experimento.txt
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bench-ask-experimento
+          path: |
+            experimento.txt
+            experimento.json
+          if-no-files-found: ignore

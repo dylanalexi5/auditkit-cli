@@ -17,9 +17,24 @@ Los cambios de este proyecto se anotan acá. El formato sigue
   español e inglés, y `medir_ask.py`, que las corre con la misma función del
   comando.
 - Workflow `bench-ask`: corre la medición y un demo con el modelo real.
-- README: sección "Cuánto acierta `--ask`" con la cifra de una corrida real
-  (archivo correcto en el top 5: 17/20 en español, 18/20 en inglés) y el demo
-  completo.
+- `benchmarks/validacion.json` y `benchmarks/experimentar.py`: 30 preguntas
+  sobre click y httpx para elegir cómo ordena `--ask` sin mirar las de
+  requests, y el experimento que compara variantes (workflow
+  `bench-ask-experimento`).
+- README: sección "Cuánto acierta `--ask`" con la cifra de corridas reales y
+  el demo completo. ADR 0007 con la elección del orden.
+
+### Cambiado
+
+- `--ask` ordena mejor. Sobre requests, archivo correcto en el primer lugar:
+  9/20 → 17/20 en español y 12/20 → 17/20 en inglés; en el top 5, 20/20 en
+  los dos. Cuatro cambios, elegidos sobre el set de validación:
+  - lo que se embebe lleva ruta, `Clase.metodo` y docstring antes del código;
+  - cada módulo tiene un fragmento con su docstring y sus constantes;
+  - los tests van detrás del código del proyecto;
+  - un reranker (`cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`) reordena los
+    30 primeros. Es un segundo modelo que se baja la primera vez.
+- La salida de `--ask` dice de dónde sale el orden (texto y JSON).
 
 ### Corregido
 

@@ -29,8 +29,10 @@ def _sin_modelo_cacheado():
     un test carga el modelo real, los que sustituyen `_cargar_encoder` nunca
     lo ven llamar. Se limpia antes y después de cada test."""
     embedding_index._encoder_cacheado = None
+    embedding_index._reranker_cacheado = None
     yield
     embedding_index._encoder_cacheado = None
+    embedding_index._reranker_cacheado = None
 
 
 def _encoder_falso(mapa: dict[str, list[float]]):
@@ -410,3 +412,48 @@ def test_cargar_el_modelo_no_escribe_nada_en_la_salida() -> None:
     assert resultado.returncode == 0, resultado.stderr
     assert resultado.stdout == ""
     assert resultado.stderr == ""
+
+
+def test_reordenar_por_puntaje_descendente_y_estable() -> None:
+    orden = embedding_index.reordenar(
+        "q", ["a", "b", "c", "d"], reranker=lambda _q, _t: [0.1, 0.9, 0.1, 0.5]
+    )
+
+    assert orden == [1, 3, 0, 2]
+
+
+def test_reordenar_sin_candidatos_no_toca_el_modelo(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _boom():
+        raise AssertionError("no deberia cargar el reranker sin candidatos")
+
+    monkeypatch.setattr(embedding_index, "_cargar_reranker", _boom)
+
+    assert embedding_index.reordenar("q", []) == []
+
+
+def test_el_reranker_se_carga_una_sola_vez_por_proceso(monkeypatch: pytest.MonkeyPatch) -> None:
+    cargas = []
+
+    def _contar():
+        cargas.append(1)
+        return lambda _q, textos: [0.0] * len(textos)
+
+    monkeypatch.setattr(embedding_index, "_cargar_reranker", _contar)
+
+    embedding_index.reordenar("q", ["a"])
+    embedding_index.reordenar("q", ["a", "b"])
+
+    assert len(cargas) == 1
+
+
+def test_un_reranker_que_no_carga_lanza_el_error_tipado(monkeypatch: pytest.MonkeyPatch) -> None:
+    class ProxyErrorDeHttpx(Exception):
+        pass
+
+    def _proxy():
+        raise ProxyErrorDeHttpx("403 Forbidden")
+
+    monkeypatch.setattr(embedding_index, "_cargar_reranker", _proxy)
+
+    with pytest.raises(embedding_index.ModeloNoDisponibleError, match="reranking.*403 Forbidden"):
+        embedding_index.reordenar("q", ["a"])

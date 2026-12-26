@@ -4,13 +4,18 @@ name: bench-ask
 # con el modelo real. Va aparte de `tests` porque instala el extra `[rag]`
 # (torch, ~2 GB de descarga) y baja el modelo de HuggingFace: no prueba lógica
 # del proyecto, mide qué tan bien recupera. Por eso no corre en cada PR, solo
-# cuando cambian las preguntas, el script o este archivo, o a mano.
+# cuando cambian las preguntas, el script, el código que ordena o este
+# archivo, o a mano.
 on:
   workflow_dispatch:
   pull_request:
     branches: [master]
     paths:
-      - "benchmarks/**"
+      - "benchmarks/medir_ask.py"
+      - "benchmarks/preguntas_requests.json"
+      - "auditor/ask.py"
+      - "auditor/core/code_chunks.py"
+      - "auditor/core/embedding_index.py"
       - ".github/workflows/bench-ask.yml"
 
 concurrency:

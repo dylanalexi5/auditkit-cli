@@ -233,3 +233,82 @@ def test_el_tope_corta_tambien_por_encima_del_cache_de_enteros(
 
     assert len(corpus.fragmentos) == 257
     assert corpus.truncado is True
+
+
+def test_el_texto_indexado_lleva_ruta_nombre_calificado_y_docstring(tmp_path: Path) -> None:
+    """Lo que se embebe dice de qué trata el fragmento, no solo cómo está
+    escrito: ruta, `Clase.metodo` (también partidos en palabras) y docstring,
+    antes del código."""
+    _escribir(
+        tmp_path / "pkg" / "adapters.py",
+        "class HTTPAdapter:\n"
+        "    def send_request(self):\n"
+        '        """Envía con reintentos."""\n'
+        "        return 1\n",
+    )
+
+    corpus = code_chunks.extraer(tmp_path)
+    metodo = next(f for f in corpus.fragmentos if f.line == 2)
+
+    assert metodo.nombre == "HTTPAdapter.send_request"
+    assert metodo.indexado.startswith("pkg/adapters.py :: HTTPAdapter.send_request\n")
+    assert "pkg adapters HTTP Adapter send request" in metodo.indexado
+    assert "Envía con reintentos." in metodo.indexado
+    assert metodo.indexado.endswith(metodo.texto)
+    # El texto para mostrar sigue siendo el código tal cual.
+    assert metodo.texto.startswith("    def send_request(self):")
+
+
+def test_el_texto_indexado_se_recorta_al_mismo_tope(tmp_path: Path) -> None:
+    _escribir(tmp_path / "mod.py", "def f():\n" + "    x = 1\n" * 500)
+
+    frag = code_chunks.extraer(tmp_path).fragmentos[0]
+
+    assert len(frag.indexado) == 1500
+
+
+def test_un_modulo_con_docstring_o_constantes_tiene_su_fragmento(tmp_path: Path) -> None:
+    """Lo que vive fuera de funciones (un dict de códigos de estado) no era
+    buscable."""
+    _escribir(
+        tmp_path / "status_codes.py",
+        '"""Mapea códigos de estado HTTP a nombres."""\n_codes = {200: "ok"}\nTOPE: int = 3\n',
+    )
+
+    corpus = code_chunks.extraer(tmp_path)
+
+    assert len(corpus.fragmentos) == 1
+    modulo = corpus.fragmentos[0]
+    assert (modulo.file, modulo.line, modulo.nombre) == ("status_codes.py", 1, "")
+    assert modulo.firma == "(módulo) Mapea códigos de estado HTTP a nombres."
+    assert "_codes TOPE" in modulo.indexado
+    assert modulo.indexado.startswith("status_codes.py :: módulo\n")
+
+
+def test_un_modulo_sin_docstring_ni_asignaciones_no_tiene_fragmento(tmp_path: Path) -> None:
+    _escribir(tmp_path / "mod.py", "import os\nprint(os.sep)\n")
+
+    corpus = code_chunks.extraer(tmp_path)
+
+    assert corpus.fragmentos == ()
+    assert corpus.archivos_leidos == 1
+
+
+def test_el_fragmento_de_modulo_va_primero_y_luego_en_orden_de_archivo(tmp_path: Path) -> None:
+    _escribir(
+        tmp_path / "mod.py",
+        "X = 1\n\nclass A:\n    def m(self):\n        pass\n\ndef f():\n    pass\n",
+    )
+
+    nombres = [f.nombre for f in code_chunks.extraer(tmp_path).fragmentos]
+
+    assert nombres == ["", "A", "A.m", "f"]
+
+
+def test_el_fragmento_de_modulo_cuenta_para_el_tope(tmp_path: Path) -> None:
+    _escribir(tmp_path / "mod.py", "X = 1\n\ndef f():\n    pass\n")
+
+    corpus = code_chunks.extraer(tmp_path, max_fragmentos=1)
+
+    assert [f.nombre for f in corpus.fragmentos] == [""]
+    assert corpus.truncado is True

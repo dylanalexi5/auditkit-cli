@@ -29,6 +29,25 @@ def is_test_fixture_path(relative_parts: tuple[str, ...]) -> bool:
     )
 
 
+_TEST_CODE_FILE = re.compile(r"(^test_.*|.*_test|^conftest)\.py$")
+
+
+def is_test_code_path(relative_parts: tuple[str, ...]) -> bool:
+    """Código de tests: un `.py` bajo una carpeta `tests/` o `test/`, o con
+    nombre `test_*.py`, `*_test.py` o `conftest.py`.
+
+    No es lo mismo que `is_test_fixture_path`: aquel saca del índice datos
+    que solo parecen código; este marca código real que no es el que
+    alguien busca cuando pregunta "¿dónde hace X el proyecto?". `--ask` lo
+    usa para poner los tests detrás del código del proyecto, no para
+    esconderlos. `click/testing.py` no matchea: es código de la librería.
+    """
+    *carpetas, archivo = relative_parts
+    return any(c in _TEST_FIXTURE_DIR_NAMES for c in carpetas) or bool(
+        _TEST_CODE_FILE.match(archivo)
+    )
+
+
 # Lista abierta, igual que el mapeo import->paquete de abajo: se amplia
 # cuando aparezca un caso real, no antes.
 _SAMPLE_CODE_DIR_NAMES = frozenset({"examples"})
