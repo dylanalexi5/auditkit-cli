@@ -45,7 +45,16 @@ jobs:
           pip install -e ".[rag]"
 
       - name: Experimentar
-        run: python benchmarks/experimentar.py --salida experimento.json | tee experimento.txt
+        # Segunda tanda: la primera (todos los modelos, BM25, dos rerankers) dio
+        # a bge-m3 + encabezado + tests al final como la mejor, pero lenta en
+        # CPU. Esta mide si recortar los tokens que lee bge-m3 conserva la
+        # calidad, y si un reranker chico sobre modelos rápidos se le acerca.
+        run: |
+          python benchmarks/experimentar.py --salida experimento.json \
+            --modelos minilm,e5-small,bge-m3@256,bge-m3@128 --textos enriquecido \
+            --rerankers mmarco \
+            --rerank-sobre minilm/enriquecido/emb/tests-al-final,e5-small/enriquecido/emb/tests-al-final,bge-m3@256/enriquecido/emb/tests-al-final \
+            | tee experimento.txt
 
       - uses: actions/upload-artifact@v7
         if: always()

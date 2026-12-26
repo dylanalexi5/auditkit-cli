@@ -205,6 +205,11 @@ def main() -> int:
     ap.add_argument("--salida", type=Path)
     ap.add_argument("--modelos", default="minilm,e5-small,e5-base,bge-m3")
     ap.add_argument("--rerankers", default="mmarco,bge-rr")
+    # `modelo@N` fija max_seq_length en N tokens (p. ej. `bge-m3@256`).
+    ap.add_argument("--textos", default="crudo,enriquecido")
+    ap.add_argument(
+        "--rerank-sobre", default="", help="primeras etapas a rerankear; vacío = las 2 mejores"
+    )
     args = ap.parse_args()
 
     from sentence_transformers import CrossEncoder, SentenceTransformer
@@ -255,14 +260,17 @@ def main() -> int:
 
         primeras: dict[str, dict] = {}
         for clave_m in args.modelos.split(","):
-            nombre_m, pre_q, pre_d = _MODELOS[clave_m]
+            base_m, _, seq = clave_m.partition("@")
+            nombre_m, pre_q, pre_d = _MODELOS[base_m]
             t0 = time.perf_counter()
             modelo = SentenceTransformer(nombre_m)
-            if clave_m == "bge-m3":
+            if seq:
+                modelo.max_seq_length = int(seq)
+            elif base_m == "bge-m3":
                 modelo.max_seq_length = 512
             print(f"\n{clave_m}: max_seq_length={modelo.max_seq_length}", flush=True)
-            for texto in ("crudo", "enriquecido"):
-                if clave_m == "bge-m3" and texto == "crudo":
+            for texto in args.textos.split(","):
+                if base_m == "bge-m3" and texto == "crudo":
                     continue
                 t1 = time.perf_counter()
                 emb = {}
@@ -308,7 +316,11 @@ def main() -> int:
             f = resultados[nombre]
             return (sum(x["top1"] for x in f), sum(x["top5"] for x in f))
 
-        candidatas = sorted(primeras, key=puntaje, reverse=True)[:2]
+        candidatas = (
+            args.rerank_sobre.split(",")
+            if args.rerank_sobre
+            else sorted(primeras, key=puntaje, reverse=True)[:2]
+        )
         print(f"\nprimeras etapas para rerankear: {candidatas}", flush=True)
         textos_por = {"crudo": "crudo", "enriquecido": "enriquecido"}
         for clave_r in args.rerankers.split(","):
