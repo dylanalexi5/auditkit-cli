@@ -8,6 +8,8 @@
 
 # auditkit-cli
 
+[![tests](https://github.com/dylanalexi5/auditkit-cli/actions/workflows/tests.yml/badge.svg)](https://github.com/dylanalexi5/auditkit-cli/actions/workflows/tests.yml)
+
 Auditor automático de credibilidad de repos: recibe una URL de GitHub y
 verifica si el README dice la verdad, contrastándolo contra el código, los
 tests y las dependencias reales — no contra lo que el README afirma.
@@ -34,6 +36,24 @@ el código ni siquiera construye el cliente — no hay intento de conexión ni
 chequeo de credencial. Ambos requieren `GROQ_API_KEY` (en el entorno o en un
 `.env` de la raíz); sin ella se saltan con una observación explícita en el
 reporte, nunca en silencio.
+
+### Salida
+
+En una terminal, cada verificador muestra un spinner mientras corre y su
+✅/🔄/❌ apenas termina, y el reporte final sale como panel y tabla con color.
+
+**Redirigido a un archivo o a un pipe, la salida es el mismo texto plano de
+siempre** — sin un solo escape ANSI. El progreso va por `stderr`, así que
+`python -m auditor <url> > salida.txt` deja el archivo con el reporte y nada
+más, mientras el spinner se sigue viendo en la terminal. `--json` apaga la
+interfaz entera: es una interfaz de máquina y un solo escape la rompería.
+Se respeta `NO_COLOR`.
+
+Es una capa de presentación aparte (`auditor/cli_display.py`): no puede
+cambiar un veredicto ni esconder un hallazgo. Sí recorta una nota muy larga
+—la salida cruda de pytest que `build_check` mete en su evidencia— y declara
+cuánto dejó afuera, con el detalle completo disponible en `--json`. Diseño en
+[docs/adr/0006-interfaz-terminal.md](docs/adr/0006-interfaz-terminal.md).
 
 ## Verificadores
 
@@ -185,6 +205,48 @@ probabilidad de que la respuesta sea correcta.
 Diseño, elección del modelo y mediciones en
 [docs/adr/0005-comando-ask.md](docs/adr/0005-comando-ask.md).
 
+### Cómo funciona `--ask` (RAG)
+
+De las tres letras de RAG (*Retrieval-Augmented Generation*), `--ask` hace
+solo la primera: **recupera**. No hay un modelo que lea los fragmentos y
+redacte una respuesta; esa parte la hace quien pregunta, leyendo los
+`archivo:línea` que recibe. Es una decisión medida, no una tarea pendiente
+(ver arriba y el [ADR 0005](docs/adr/0005-comando-ask.md)).
+
+```mermaid
+flowchart LR
+    U["URL del repo"] --> C["git clone --depth 1"]
+    C --> F["code_chunks.extraer()<br/>funciones, métodos y clases<br/>leídos con ast"]
+    P["Pregunta en<br/>lenguaje natural"] --> E
+    F --> E["embedding_index.rankear()<br/>embeddings con<br/>paraphrase-multilingual-MiniLM-L12-v2"]
+    E --> S["similitud coseno<br/>producto punto + argsort"]
+    S --> T["top 5 con archivo:línea<br/>y similitud cruda"]
+    T --> H["la persona lee y decide<br/>(sin LLM, sin veredicto)"]
+```
+
+Paso a paso, con el archivo donde vive cada parte:
+
+1. **Trocear el código** — `auditor/core/code_chunks.py`. Recorre los `.py`
+   del repo clonado, los parsea con `ast` y saca un fragmento por cada
+   función, método o clase, con su `archivo:línea`, su firma y hasta 1.500
+   caracteres de texto. Se saltean los `.py` que no parsean y los que viven
+   en `tests/data/` o `tests/fixtures/`, que son datos de prueba y no código
+   del proyecto. El corpus tiene un tope de 3.000 fragmentos; si se corta, la
+   salida lo avisa.
+2. **Embeber** — `auditor/core/embedding_index.py`. La pregunta y cada
+   fragmento pasan por el mismo modelo, `paraphrase-multilingual-MiniLM-L12-v2`
+   (multilingüe, elegido midiendo español contra inglés). Los vectores se
+   normalizan para que el producto punto sea igual a la similitud coseno.
+3. **Ordenar** — mismo módulo, `rankear()`. Un producto punto contra todos
+   los fragmentos y un `argsort`. **No hay umbral**: se devuelven los 5 más
+   parecidos y el lector ve el orden.
+4. **Mostrar** — `auditor/ask.py`. Imprime cada fragmento con `archivo:línea`,
+   la firma y la similitud cruda, siempre con la misma advertencia. Con
+   `--json` sale la misma información en JSON.
+
+Dos detalles de costo: sin `--ask` no se importa nada de esto, y el modelo no
+se carga si el repo no tiene ningún fragmento indexable.
+
 ## Seguridad
 
 Dos limitaciones de seguridad aceptadas para este MVP (encontradas por una
@@ -250,3 +312,7 @@ mantuvo el veredicto en `NO_SOSTENIBLE`. El test vive en
 Limitación honesta: un test que pasa demuestra que ese ataque puntual no
 funcionó contra ese modelo — no que ninguna inyección pueda funcionar
 nunca. Por eso la capa dura no depende del prompt.
+
+## Licencia
+
+MIT. Ver [LICENSE](LICENSE).

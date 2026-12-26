@@ -259,6 +259,26 @@ def test_fallo_de_descarga_lanza_error_tipado(monkeypatch: pytest.MonkeyPatch) -
         embedding_index.rankear("p", ["c"], top_n=1)
 
 
+def test_fallo_de_red_que_no_es_oserror_tambien_lanza_error_tipado(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """huggingface_hub ahora descarga con httpx, y `httpx.ProxyError` hereda de
+    `Exception`, no de `OSError`. Pasó de verdad corriendo `--ask` detrás de un
+    proxy que bloqueaba huggingface.co: el error se escapaba como traceback en
+    vez del mensaje de `ModeloNoDisponibleError`."""
+
+    class ProxyErrorDeHttpx(Exception):
+        pass
+
+    def _proxy():
+        raise ProxyErrorDeHttpx("403 Forbidden")
+
+    monkeypatch.setattr(embedding_index, "_cargar_encoder", _proxy)
+
+    with pytest.raises(embedding_index.ModeloNoDisponibleError):
+        embedding_index.rankear("p", ["c"], top_n=1)
+
+
 def test_el_encoder_real_pide_batch_y_sin_barra_de_progreso(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
