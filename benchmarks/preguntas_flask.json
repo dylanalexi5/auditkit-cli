@@ -1,0 +1,28 @@
+{
+  "repo": "https://github.com/pallets/flask",
+  "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+  "criterio": "acierto = el archivo esperado aparece entre los 5 fragmentos que devuelve --ask",
+  "nota": "Set de PRUEBA limpio, agregado después de que las preguntas de requests ya se habían mirado dos veces. La respuesta esperada se fijó leyendo el código de flask en este commit, antes de correr --ask, y no se usó para elegir nada.",
+  "preguntas": [
+    {"id": 1, "es": "¿dónde firma la cookie de la sesión?", "en": "where does it sign the session cookie?", "archivo": "src/flask/sessions.py", "simbolo": "get_signing_serializer", "origen": "nueva"},
+    {"id": 2, "es": "¿dónde carga la configuración desde un archivo de Python?", "en": "where does it load the config from a Python file?", "archivo": "src/flask/config.py", "simbolo": "from_pyfile", "origen": "nueva"},
+    {"id": 3, "es": "¿dónde carga la configuración desde variables de entorno con un prefijo?", "en": "where does it load the config from environment variables with a prefix?", "archivo": "src/flask/config.py", "simbolo": "from_prefixed_env", "origen": "nueva"},
+    {"id": 4, "es": "¿dónde guarda los mensajes flash para la siguiente petición?", "en": "where does it store flash messages for the next request?", "archivo": "src/flask/helpers.py", "simbolo": "flash", "origen": "nueva"},
+    {"id": 5, "es": "¿dónde envía de forma segura un archivo desde un directorio?", "en": "where does it safely send a file from a directory?", "archivo": "src/flask/helpers.py", "simbolo": "send_from_directory", "origen": "nueva"},
+    {"id": 6, "es": "¿dónde maneja las excepciones HTTP con el manejador de errores registrado?", "en": "where does it handle HTTP exceptions with the registered error handler?", "archivo": "src/flask/app.py", "simbolo": "handle_http_exception", "origen": "nueva"},
+    {"id": 7, "es": "¿dónde busca la aplicación dentro de un módulo para la línea de comandos?", "en": "where does the command line find the app inside a module?", "archivo": "src/flask/cli.py", "simbolo": "find_best_app", "origen": "nueva"},
+    {"id": 8, "es": "¿dónde carga las variables del archivo .env?", "en": "where does it load variables from the .env file?", "archivo": "src/flask/cli.py", "simbolo": "load_dotenv", "origen": "nueva"},
+    {"id": 9, "es": "¿dónde está el comando que lista las rutas?", "en": "where is the command that lists the routes?", "archivo": "src/flask/cli.py", "simbolo": "routes_command", "origen": "nueva"},
+    {"id": 10, "es": "¿dónde está el comando que abre una consola interactiva con la aplicación?", "en": "where is the command that opens an interactive shell with the app?", "archivo": "src/flask/cli.py", "simbolo": "shell_command", "origen": "nueva"},
+    {"id": 11, "es": "¿dónde ejecuta las funciones registradas para antes de cada petición?", "en": "where does it run the functions registered to run before each request?", "archivo": "src/flask/app.py", "simbolo": "preprocess_request", "origen": "nueva"},
+    {"id": 12, "es": "¿dónde ejecuta las funciones de limpieza al terminar la petición?", "en": "where does it run the teardown functions when the request ends?", "archivo": "src/flask/app.py", "simbolo": "do_teardown_request", "origen": "nueva"},
+    {"id": 13, "es": "¿dónde está la aplicación WSGI que atiende cada petición?", "en": "where is the WSGI application that handles each request?", "archivo": "src/flask/app.py", "simbolo": "wsgi_app", "origen": "nueva"},
+    {"id": 14, "es": "¿dónde decide si hay que guardar la cookie de la sesión?", "en": "where does it decide whether the session cookie should be set?", "archivo": "src/flask/sessions.py", "simbolo": "should_set_cookie", "origen": "nueva"},
+    {"id": 15, "es": "¿dónde calcula cuándo expira la sesión?", "en": "where does it compute when the session expires?", "archivo": "src/flask/sessions.py", "simbolo": "get_expiration_time", "origen": "nueva"},
+    {"id": 16, "es": "¿dónde comprueba si hay un contexto de petición activo?", "en": "where does it check whether a request context is active?", "archivo": "src/flask/ctx.py", "simbolo": "has_request_context", "origen": "nueva"},
+    {"id": 17, "es": "¿dónde registra una función para que corra después de esta petición?", "en": "where does it register a function to run after this request?", "archivo": "src/flask/ctx.py", "simbolo": "after_this_request", "origen": "nueva"},
+    {"id": 18, "es": "¿dónde mantiene el contexto de la petición mientras transmite una respuesta por partes?", "en": "where does it keep the request context while streaming a response?", "archivo": "src/flask/helpers.py", "simbolo": "stream_with_context", "origen": "nueva"},
+    {"id": 19, "es": "¿dónde lee del entorno si el modo debug está activado?", "en": "where does it read from the environment whether debug mode is on?", "archivo": "src/flask/helpers.py", "simbolo": "get_debug_flag", "origen": "nueva"},
+    {"id": 20, "es": "¿dónde convierte a JSON objetos como fechas o dataclasses?", "en": "where does it serialize objects like dates or dataclasses to JSON?", "archivo": "src/flask/json/provider.py", "simbolo": "_default", "origen": "nueva"}
+  ]
+}

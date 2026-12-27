@@ -5,6 +5,7 @@ Uso (necesita el extra `rag`):
     pip install -e ".[rag]"
     python benchmarks/medir_ask.py                      # clona psf/requests en el commit fijado
     python benchmarks/medir_ask.py --repo ruta/local    # usa un clon que ya tengas
+    python benchmarks/medir_ask.py --preguntas benchmarks/preguntas_flask.json
 
 Criterio, fijado antes de correr: una pregunta cuenta como acierto si el
 archivo esperado aparece entre los 5 fragmentos que devuelve `--ask`. Se
@@ -81,16 +82,22 @@ def _resumen(filas: list[dict]) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--repo", type=Path, help="clon local de psf/requests")
+    parser.add_argument("--repo", type=Path, help="clon local del repo de las preguntas")
+    parser.add_argument(
+        "--preguntas",
+        type=Path,
+        default=_PREGUNTAS,
+        help="JSON de preguntas (por defecto, las de psf/requests)",
+    )
     parser.add_argument("--salida", type=Path, help="guardar el detalle en JSON")
     args = parser.parse_args()
 
-    datos = json.loads(_PREGUNTAS.read_text(encoding="utf-8"))
+    datos = json.loads(args.preguntas.read_text(encoding="utf-8"))
 
     with tempfile.TemporaryDirectory() as tmp:
         repo = args.repo
         if repo is None:
-            repo = Path(tmp) / "requests"
+            repo = Path(tmp) / "repo"
             _clonar(datos["repo"], datos["commit"], repo)
 
         inicio = time.perf_counter()
