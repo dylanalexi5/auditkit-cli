@@ -13,6 +13,7 @@ on:
     paths:
       - "benchmarks/medir_ask.py"
       - "benchmarks/preguntas_requests.json"
+      - "benchmarks/preguntas_flask.json"
       - "auditor/ask.py"
       - "auditor/core/code_chunks.py"
       - "auditor/core/embedding_index.py"
@@ -28,7 +29,7 @@ permissions:
 jobs:
   medir:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
 
@@ -53,6 +54,19 @@ jobs:
         run: |
           python benchmarks/medir_ask.py --salida resultado.json | tee medicion.txt
 
+      - name: Medir flask (prueba limpia), con este código y con el de master
+        # flask es el set de prueba que no se miró para elegir nada (ver
+        # benchmarks/preguntas_flask.json). Se corre también contra el código
+        # de master, con el mismo script, para tener el "antes".
+        run: |
+          python benchmarks/medir_ask.py --preguntas benchmarks/preguntas_flask.json \
+            --salida resultado_flask.json | tee medicion_flask.txt
+          git fetch -q --depth 1 origin master
+          git worktree add -q /tmp/antes FETCH_HEAD
+          cp benchmarks/medir_ask.py benchmarks/preguntas_flask.json /tmp/antes/benchmarks/
+          python /tmp/antes/benchmarks/medir_ask.py \
+            --preguntas /tmp/antes/benchmarks/preguntas_flask.json | tee medicion_flask_antes.txt
+
       - name: Resumen
         if: always()
         run: |
@@ -60,6 +74,8 @@ jobs:
             echo "## Versiones"; echo '```'; cat versiones.txt 2>/dev/null; echo '```'
             echo "## Demo"; echo '```'; cat demo.txt 2>/dev/null; echo '```'
             echo "## Medición"; echo '```'; cat medicion.txt 2>/dev/null; echo '```'
+            echo "## flask, este código"; echo '```'; cat medicion_flask.txt 2>/dev/null; echo '```'
+            echo "## flask, master"; echo '```'; cat medicion_flask_antes.txt 2>/dev/null; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           # Las líneas de resumen también como anotaciones: se leen por la API
           # sin bajar el log entero.
@@ -74,4 +90,7 @@ jobs:
             demo.txt
             medicion.txt
             resultado.json
+            medicion_flask.txt
+            medicion_flask_antes.txt
+            resultado_flask.json
           if-no-files-found: ignore

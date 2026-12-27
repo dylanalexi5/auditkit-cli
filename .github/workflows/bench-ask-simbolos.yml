@@ -3,13 +3,10 @@ name: bench-ask-simbolos
 # Segunda ronda sobre el set de VALIDACIÓN (click y httpx): mide la función o
 # clase exacta y compara variantes del orden actual de `--ask`
 # (benchmarks/experimentar_simbolos.py). No corre las preguntas de requests.
+#
+# Solo a mano: ya corrió las dos rondas para elegir el orden actual (PR #32).
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [master]
-    paths:
-      - "benchmarks/experimentar_simbolos.py"
-      - ".github/workflows/bench-ask-simbolos.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
