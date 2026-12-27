@@ -36,7 +36,8 @@ jobs:
           pip install -e ".[rag]"
 
       - name: Experimentar
-        run: python benchmarks/experimentar_simbolos.py --salida simbolos.json | tee simbolos.txt
+        # Ronda 2: agrega e5-small como primer paso (ver el docstring).
+        run: python benchmarks/experimentar_simbolos.py --ronda 2 --salida simbolos.json | tee simbolos.txt
 
       - uses: actions/upload-artifact@v7
         if: always()
