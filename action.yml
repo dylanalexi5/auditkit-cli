@@ -44,12 +44,15 @@ runs:
         python-version: ${{ inputs.python-version }}
 
     # Un venv propio para no mezclar las dependencias de AuditKit con las del
-    # proyecto que se audita.
+    # proyecto que se audita. Se instala desde una copia: instalar desde la
+    # carpeta de la Action deja un build/ adentro, y cuando la Action es el
+    # mismo repo auditado (uses: ./) ese build/ terminaba en el reporte.
     - name: Instalar AuditKit
       shell: bash
       run: |
+        cp -r "$GITHUB_ACTION_PATH" "$RUNNER_TEMP/auditkit-src"
         python -m venv "$RUNNER_TEMP/auditkit"
-        "$RUNNER_TEMP/auditkit/bin/pip" install --quiet "$GITHUB_ACTION_PATH"
+        "$RUNNER_TEMP/auditkit/bin/pip" install --quiet "$RUNNER_TEMP/auditkit-src"
 
     - name: Auditar
       id: auditar

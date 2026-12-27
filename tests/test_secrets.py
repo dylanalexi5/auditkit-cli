@@ -477,3 +477,18 @@ def test_un_baseline_con_entradas_malformadas_no_tumba_el_verificador(
 
     assert result.verdict == Verdict.APROBADO_CON_OBSERVACIONES
     assert ".secrets.baseline" in result.evidence[0].note
+
+
+def test_verify_ignora_la_carpeta_git(tmp_path: Path) -> None:
+    """El checkout de GitHub Actions deja .git/FETCH_HEAD con el sha del
+    commit, y la Action lo marcaba como secreto. La base interna de git no es
+    código del repo: nada adentro de .git/ cuenta, ni siquiera algo que
+    detect-secrets marca seguro."""
+    (tmp_path / "app.py").write_text("def main() -> None:\n    pass\n")
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git" / "FETCH_HEAD").write_text('TOKEN = "AKIAIOSFODNN7EXAMPLE"\n')
+
+    result = secrets.verify(RepoContext(path=tmp_path))
+
+    assert result.verdict == Verdict.APROBADO
+    assert result.evidence == []

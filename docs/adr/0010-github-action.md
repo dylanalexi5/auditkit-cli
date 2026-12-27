@@ -52,6 +52,17 @@ impedían:
   README promete "100% coverage" sin tests y cita una función que no existe,
   tiene que fallar con `NO_SOSTENIBLE` y anotar las dos líneas del README.
 
+## Lo que encontró la primera corrida
+
+La primera vez que el workflow corrió la Action sobre este repo falló, y por
+dos razones reales: `secrets` escaneaba `.git/` (el checkout deja
+`.git/FETCH_HEAD` con el sha del commit) y la instalación dejaba un `build/`
+dentro del repo auditado, cuyo código entraba al reporte como si fuera del
+repo. Se arreglaron las dos (`.git` excluido como los demás directorios
+generados; la Action instala desde una copia en `$RUNNER_TEMP`) y hay un test
+que falla sin el primer arreglo. Ninguna de las dos aparecía auditando por URL,
+porque el clon `--depth 1` no trae esos archivos.
+
 ## Límites conocidos
 
 - El nivel de la anotación es el veredicto del **verificador**, no el de cada

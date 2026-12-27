@@ -67,6 +67,9 @@ Los cambios de este proyecto se anotan acá. El formato sigue
 
 ### Corregido
 
+- `secrets` ya no escanea `.git/`: el checkout de GitHub Actions deja
+  `.git/FETCH_HEAD` con el sha del commit y salía como secreto. Lo encontró la
+  primera corrida de la Action sobre este repo.
 - `--ask`: un fallo de red al bajar el modelo salía como traceback de httpx;
   ahora termina con `no se pudo cargar el modelo de embeddings ...` y código
   de salida 1 (#26).
