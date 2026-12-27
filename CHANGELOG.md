@@ -23,6 +23,14 @@ Los cambios de este proyecto se anotan acá. El formato sigue
   `bench-ask-experimento`).
 - README: sección "Cuánto acierta `--ask`" con la cifra de corridas reales y
   el demo completo. ADR 0007 con la elección del orden.
+- `benchmarks/preguntas_flask.json`: set de prueba limpio, 20 preguntas sobre
+  flask que no se usaron para elegir nada (archivo primero 16/20 en español y
+  17/20 en inglés; símbolo exacto entre los 5, 17/20 y 20/20).
+  `medir_ask.py --preguntas` corre cualquier set.
+- `benchmarks/experimentar_simbolos.py` (workflow `bench-ask-simbolos`): mide
+  la función o clase exacta en validación. ADR 0008 con el resultado: ninguna
+  variante probada mejora de verdad; `multilingual-e5-small` mejoraba una
+  pregunta en validación y salió peor y el doble de lenta en flask.
 
 ### Cambiado
 

@@ -36,26 +36,7 @@ from typing import Protocol
 # español — preguntar "¿dónde maneja reintentos?" y recibir código de cookies
 # es exactamente el fallo silencioso que esta herramienta existe para no
 # dejar pasar.
-#
-# Después se cambió a `multilingual-e5-small`, también medido, sobre el set
-# de validación (click y httpx, 30 preguntas en dos idiomas,
-# `benchmarks/experimentar_simbolos.py`), con el resto del orden igual
-# (encabezado, tests al final, reranker):
-#
-#   primer paso        archivo 1.º es/en   símbolo en top 5 es/en   embeber
-#   MiniLM-L12-v2          26/30 28/30          24/30 26/30           109 s
-#   e5-small               27/30 28/30          25/30 26/30           242 s
-#
-# La mejora es chica, una pregunta por métrica en español, y ninguna métrica
-# empeora. Lo que más pesa a favor es que e5 lee 512 tokens en vez de 128: el
-# encabezado ya no se come casi todo lo que el modelo ve de una clase. El
-# costo es embeber unas dos veces más lento (los tiempos son del runner de
-# CI, sobre los 3.426 fragmentos de validación).
-_MODELO = "intfloat/multilingual-e5-small"
-# e5 se entrenó con estos prefijos y los necesita: sin ellos la pregunta y el
-# código caen en la misma "clase" de texto y el orden se degrada.
-_PREFIJO_CONSULTA = "query: "
-_PREFIJO_PASAJE = "passage: "
+_MODELO = "paraphrase-multilingual-MiniLM-L12-v2"
 
 
 # Reranker: un cross-encoder lee la pregunta y cada candidato JUNTOS y les da
@@ -226,12 +207,8 @@ def rankear(
 
     import numpy as np
 
-    vec_consulta = _normalizar(
-        np.asarray(encode([_PREFIJO_CONSULTA + consulta]), dtype="float32")
-    )
-    vec_candidatos = _normalizar(
-        np.asarray(encode([_PREFIJO_PASAJE + c for c in candidatos]), dtype="float32")
-    )
+    vec_consulta = _normalizar(np.asarray(encode([consulta]), dtype="float32"))
+    vec_candidatos = _normalizar(np.asarray(encode(candidatos), dtype="float32"))
 
     similitudes = (vec_candidatos @ vec_consulta.T).ravel()
     orden = np.argsort(-similitudes)[:top_n]

@@ -35,23 +35,12 @@ def _sin_modelo_cacheado():
     embedding_index._reranker_cacheado = None
 
 
-def _sin_prefijo(texto: str) -> str:
-    """`rankear` antepone `query: ` / `passage: ` (los pide e5); los mapas de
-    estos tests se arman con el texto pelado."""
-    for prefijo in ("query: ", "passage: "):
-        if texto.startswith(prefijo):
-            return texto[len(prefijo) :]
-    return texto
-
-
 def _encoder_falso(mapa: dict[str, list[float]]):
     """Encoder determinista con vectores ya normalizados, para los tests
     donde lo que importa es el orden y no la normalización."""
 
     def encode(textos: list[str]):
-        vectores = np.vstack(
-            [np.array(mapa[_sin_prefijo(t)], dtype="float32") for t in textos]
-        )
+        vectores = np.vstack([np.array(mapa[t], dtype="float32") for t in textos])
         return vectores / np.linalg.norm(vectores, axis=1, keepdims=True)
 
     return encode
@@ -67,7 +56,7 @@ def _encoder_crudo(mapa: dict[str, list[float]]):
     """
 
     def encode(textos: list[str]):
-        return np.vstack([np.array(mapa[_sin_prefijo(t)], dtype="float32") for t in textos])
+        return np.vstack([np.array(mapa[t], dtype="float32") for t in textos])
 
     return encode
 
@@ -305,7 +294,6 @@ def test_el_encoder_real_pide_batch_y_sin_barra_de_progreso(
 
         def encode(self, textos, **kwargs):
             recibido.update(kwargs)
-            recibido.setdefault("textos", []).extend(textos)
             return np.vstack([np.array([1.0, 0.0], dtype="float32") for _ in textos])
 
     import sys
@@ -319,9 +307,7 @@ def test_el_encoder_real_pide_batch_y_sin_barra_de_progreso(
 
     assert recibido["batch_size"] == 64
     assert recibido["show_progress_bar"] is False
-    assert recibido["modelo"] == "intfloat/multilingual-e5-small"
-    # e5 necesita sus prefijos: sin ellos el orden se degrada.
-    assert recibido["textos"] == ["query: p", "passage: c"]
+    assert recibido["modelo"] == "paraphrase-multilingual-MiniLM-L12-v2"
 
 
 # --- Contra el modelo real -------------------------------------------------
@@ -380,9 +366,6 @@ def test_modelo_real_ordena_por_tema_en_los_dos_idiomas(pregunta: str) -> None:
 
         all-MiniLM-L6-v2                        inglés 4/5   español 4/5
         paraphrase-multilingual-MiniLM-L12-v2   inglés 5/5   español 5/5
-
-    Hoy el modelo es `multilingual-e5-small` (ver `embedding_index`); el test
-    sigue pidiendo lo mismo en los dos idiomas.
     """
     resultado = embedding_index.rankear(
         pregunta, [_FRAGMENTO_FECHAS, _FRAGMENTO_REINTENTOS], top_n=2

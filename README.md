@@ -268,16 +268,31 @@ Con la variante ganadora se corrió `requests` **una sola vez**: esa es la
 columna "ahora". El detalle está en el
 [ADR 0007](docs/adr/0007-orden-de-ask.md).
 
-Lo que queda flojo: el **símbolo exacto en español** (13/20). El archivo
-aparece, pero no siempre la clase o función que contesta; en el demo de
-arriba, por ejemplo, entra por su fragmento de módulo. El set de validación
-medía solo archivos, así que lo siguiente es medir símbolos ahí antes de
-tocar nada más.
+**Prueba limpia sobre flask.** Las preguntas de `requests` ya se miraron
+varias veces, así que la cifra más honesta es la de un set que no se usó
+para nada: 20 preguntas sobre `pallets/flask`
+(`benchmarks/preguntas_flask.json`), corridas con el orden actual.
 
-Salida de corridas reales en GitHub Actions (26 de diciembre de 2026,
+| | español | inglés |
+|---|---|---|
+| Archivo en el primer lugar | 16/20 | 17/20 |
+| Archivo en el top 5 | 19/20 | 20/20 |
+| Símbolo exacto en el top 5 | 17/20 | 20/20 |
+
+Lo que queda flojo: el **símbolo exacto en español sobre requests** (13/20),
+que en flask es 17/20. El archivo aparece, pero no siempre la clase o
+función que contesta; en el demo de arriba, por ejemplo, entra por su
+fragmento de módulo. Se intentó subirlo midiendo símbolos en validación
+(fragmento de módulo al final, reranker más profundo, fusión de puntajes,
+otro modelo de embeddings): la única variante que mejoraba en validación,
+`multilingual-e5-small`, salió una pregunta peor en flask y el doble de
+lenta, así que se descartó ([ADR 0008](docs/adr/0008-simbolo-exacto-y-prueba-limpia.md)).
+
+Salida de corridas reales en GitHub Actions (26 y 27 de diciembre de 2026,
 sentence-transformers 6.3.0, torch 2.16.0 CPU): workflow `bench-ask` para
-`requests` y `bench-ask-experimento` para la validación. Para repetir la
-prueba: `pip install -e ".[rag]"` y `python benchmarks/medir_ask.py`.
+`requests` y flask, `bench-ask-experimento` y `bench-ask-simbolos` para la
+validación. Para repetir la prueba: `pip install -e ".[rag]"` y
+`python benchmarks/medir_ask.py` (o `--preguntas benchmarks/preguntas_flask.json`).
 
 ### Cómo funciona `--ask` (RAG)
 

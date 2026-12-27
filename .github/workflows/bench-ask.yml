@@ -85,11 +85,11 @@ jobs:
         if: always()
         run: |
           {
-            echo "## Versiones"; echo '```'; cat versiones.txt 2>/dev/null; echo '```'
-            echo "## Demo"; echo '```'; cat demo.txt 2>/dev/null; echo '```'
-            echo "## Medición"; echo '```'; cat medicion.txt 2>/dev/null; echo '```'
-            echo "## flask, este código"; echo '```'; cat medicion_flask.txt 2>/dev/null; echo '```'
-            echo "## flask, master"; echo '```'; cat medicion_flask_antes.txt 2>/dev/null; echo '```'
+            echo "## Versiones"; echo '```'; cat versiones.txt 2>/dev/null || true; echo '```'
+            echo "## Demo"; echo '```'; cat demo.txt 2>/dev/null || true; echo '```'
+            echo "## Medición"; echo '```'; cat medicion.txt 2>/dev/null || true; echo '```'
+            echo "## flask, este código"; echo '```'; cat medicion_flask.txt 2>/dev/null || true; echo '```'
+            echo "## flask, master"; echo '```'; cat medicion_flask_antes.txt 2>/dev/null || true; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           # Las líneas de resumen también como anotaciones: se leen por la API
           # sin bajar el log entero.
