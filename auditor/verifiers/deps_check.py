@@ -19,6 +19,9 @@ from auditor.core.repo_context import (
 )
 
 _TIMEOUT_SECONDS = 120
+# Lo lee también auditor/github.py: un import con mapeo conocido (PIL → pillow)
+# queda en el reporte pero no se anota en el PR.
+NOTA_MAPEO_CONOCIDO = "mapeo conocido, no es un fallo real"
 _VULN_SCAN_TIMEOUT_NOTE = (
     "pip-audit no pudo completarse a tiempo - vulnerabilidades no verificadas"
 )
@@ -335,7 +338,7 @@ def verify(ctx: RepoContext) -> VerifierResult:
                     line=line_number,
                     note=(
                         f"'{module_name}' se importa pero fue declarado como "
-                        f"'{mapped_package}' - mapeo conocido, no es un fallo real"
+                        f"'{mapped_package}' - {NOTA_MAPEO_CONOCIDO}"
                     ),
                 )
             )

@@ -16,6 +16,7 @@ from pathlib import Path
 
 from auditor.core.models import AuditReport, Evidence, Verdict
 from auditor.report import to_markdown
+from auditor.verifiers.deps_check import NOTA_MAPEO_CONOCIDO
 from auditor.verifiers.secrets import _NOTA_FIXTURE_CERT, _NOTA_REGISTRADO
 
 # El nivel sale del veredicto del VERIFICADOR: `Evidence` no trae severidad
@@ -25,11 +26,12 @@ _NIVEL = {
     Verdict.NO_SOSTENIBLE: "error",
     Verdict.APROBADO_CON_OBSERVACIONES: "warning",
 }
-# Un hallazgo que el repo ya registró en su `.secrets.baseline` (o que es un
-# fixture de certificados) no cuenta para el veredicto. Sigue en el resumen,
-# pero no se anota: una anotación en rojo sobre algo que no cuenta sería ruido
-# en cada PR, y GitHub solo muestra 10 por tipo y paso.
-_NO_CUENTAN = (_NOTA_REGISTRADO, _NOTA_FIXTURE_CERT)
+# Hallazgos que el propio verificador declara que no son un fallo: un secreto
+# que el repo ya registró en su `.secrets.baseline`, un fixture de
+# certificados, un import con mapeo conocido (PIL → pillow). Siguen en el
+# resumen, pero no se anotan: serían ruido en cada PR, y GitHub solo muestra 10
+# anotaciones por tipo y paso.
+_NO_CUENTAN = (_NOTA_REGISTRADO, _NOTA_FIXTURE_CERT, NOTA_MAPEO_CONOCIDO)
 
 
 def _escapar_dato(texto: str) -> str:

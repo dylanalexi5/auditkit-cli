@@ -102,6 +102,30 @@ def test_lo_registrado_en_el_baseline_no_se_anota(tmp_path: Path) -> None:
     ]
 
 
+def test_un_mapeo_conocido_no_se_anota(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text("")
+    reporte = _reporte(
+        (
+            "deps_check",
+            VerifierResult(
+                Verdict.APROBADO_CON_OBSERVACIONES,
+                [
+                    Evidence(
+                        file="pyproject.toml",
+                        line=1,
+                        note=(
+                            "'pil' se importa pero fue declarado como 'pillow' - "
+                            "mapeo conocido, no es un fallo real"
+                        ),
+                    )
+                ],
+            ),
+        )
+    )
+
+    assert github.anotaciones(reporte, tmp_path) == []
+
+
 def test_escapa_lo_que_github_lee_como_comando(tmp_path: Path) -> None:
     (tmp_path / "a,b:c.md").write_text("")
     reporte = _reporte(
