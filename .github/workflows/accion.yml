@@ -1,0 +1,64 @@
+name: accion
+
+# Prueba la Action del repo (action.yml) como la usaría otro proyecto: sobre
+# este mismo repo, que tiene que pasar, y sobre un repo armado acá que miente
+# en su README, que tiene que fallar y anotar las líneas.
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  este-repo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - id: auditkit
+        uses: ./
+      - name: El veredicto llegó como output
+        env:
+          VEREDICTO: ${{ steps.auditkit.outputs.veredicto }}
+        run: |
+          echo "veredicto: $VEREDICTO"
+          test -n "$VEREDICTO"
+
+  repo-que-miente:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Armar un repo cuyo README miente
+        run: |
+          mkdir -p _demo/saludos
+          printf 'def saludar(nombre):\n    return f"Hola, {nombre}"\n' > _demo/saludos/__init__.py
+          cat > _demo/README.md <<'MD'
+          # saludos
+
+          Librería de saludos con 100% coverage.
+
+          ```python
+          from saludos import saludar, despedir
+          ```
+          MD
+      - id: auditkit
+        uses: ./
+        continue-on-error: true
+        with:
+          path: _demo
+      - name: Tiene que fallar con NO_SOSTENIBLE
+        env:
+          RESULTADO: ${{ steps.auditkit.outcome }}
+          VEREDICTO: ${{ steps.auditkit.outputs.veredicto }}
+        run: |
+          echo "resultado: $RESULTADO, veredicto: $VEREDICTO"
+          test "$RESULTADO" = failure
+          test "$VEREDICTO" = NO_SOSTENIBLE

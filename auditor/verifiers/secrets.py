@@ -25,6 +25,10 @@ _GENERATED_DIRS = frozenset(
         ".nox",
         ".eggs",
         "htmlcov",
+        # La base interna de git no es código del repo. Un clon --depth 1 no la
+        # ensuciaba, pero el checkout de GitHub Actions deja .git/FETCH_HEAD con
+        # el sha del commit, y la Action lo marcaba "Hex High Entropy String".
+        ".git",
     }
 )
 _GENERATED_DIR_SUFFIXES = (".egg-info",)
