@@ -39,6 +39,13 @@ rag = [
     "sentence-transformers>=3.0",
     "numpy>=1.24",
 ]
+# Solo para regenerar docs/demo/auditkit.gif (docs/demo/render_gif.py). AuditKit
+# lo marcó la primera vez que se auditó con el script adentro: importados sin
+# declarar.
+demo = [
+    "pyte>=0.8",
+    "pillow>=10.0",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

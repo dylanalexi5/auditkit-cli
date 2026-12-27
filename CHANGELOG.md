@@ -20,6 +20,9 @@ Los cambios de este proyecto se anotan acá. El formato sigue
 - `--fail-on {nunca,observaciones,no-sostenible}`: sale con 2 cuando el
   veredicto llega al nivel (1 sigue siendo error de uso).
 - `--github`: anotaciones, resumen del job y output para GitHub Actions.
+- `docs/demo/`: el GIF del README, el guion que lo graba y `render_gif.py`
+  (extra `demo`: pyte y Pillow). La primera versión importaba los dos sin
+  declararlos y AuditKit, auditándose a sí mismo, lo marcó `NO_SOSTENIBLE`.
 - `benchmarks/experimentar_ventanas.py` y el workflow `bench-ask-ventanas`
   (solo a mano): prueba partir cada fragmento en ventanas en el primer paso de
   `--ask`. Resultado negativo en validación, así que el orden no cambia

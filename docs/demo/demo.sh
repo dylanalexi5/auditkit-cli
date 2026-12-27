@@ -4,7 +4,7 @@
 #   script -q -e --log-out out.log --log-timing timing.log \
 #     -c "stty cols 92 rows 34; docs/demo/demo.sh"
 #   python docs/demo/render_gif.py out.log timing.log docs/demo/auditkit.gif 92 34
-# (render_gif.py usa pyte y Pillow: pip install pyte pillow)
+# (render_gif.py usa pyte y Pillow: pip install -e ".[demo]")
 set -u
 dir=$(mktemp -d)
 mkdir -p "$dir/saludos/saludos"
