@@ -1,0 +1,48 @@
+name: bench-ask-simbolos
+
+# Segunda ronda sobre el set de VALIDACIÓN (click y httpx): mide la función o
+# clase exacta y compara variantes del orden actual de `--ask`
+# (benchmarks/experimentar_simbolos.py). No corre las preguntas de requests.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [master]
+    paths:
+      - "benchmarks/experimentar_simbolos.py"
+      - ".github/workflows/bench-ask-simbolos.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  experimentar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Instalar con el extra rag
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[rag]"
+
+      - name: Experimentar
+        run: python benchmarks/experimentar_simbolos.py --salida simbolos.json | tee simbolos.txt
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bench-ask-simbolos
+          path: |
+            simbolos.txt
+            simbolos.json
+          if-no-files-found: ignore
