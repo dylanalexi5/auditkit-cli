@@ -1,0 +1,66 @@
+name: AuditKit
+description: >-
+  Revisa si el README dice la verdad contra el código real: identificadores
+  citados, afirmaciones de coverage, dependencias vulnerables y secretos.
+  Anota cada hallazgo en su archivo y línea del PR.
+author: dylanalexi5
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  path:
+    description: Carpeta a auditar, relativa al workspace (el checkout del PR).
+    default: "."
+  fail-on:
+    description: >-
+      Nivel desde el que el paso falla: no-sostenible (por defecto),
+      observaciones o nunca.
+    default: no-sostenible
+  run-tests:
+    description: >-
+      "true" para correr también build_check (ejecuta el pytest del repo
+      auditado). Apagado por defecto: corre código del PR.
+    default: "false"
+  groq-api-key:
+    description: >-
+      Opcional. Con una clave de Groq corre además semantic_check y el triage
+      de secretos. Pásala desde un secret, nunca en texto.
+    default: ""
+  python-version:
+    description: Python con el que corre AuditKit (3.11 o más).
+    default: "3.12"
+
+outputs:
+  veredicto:
+    description: APROBADO, APROBADO_CON_OBSERVACIONES o NO_SOSTENIBLE.
+    value: ${{ steps.auditar.outputs.veredicto }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    # Un venv propio para no mezclar las dependencias de AuditKit con las del
+    # proyecto que se audita.
+    - name: Instalar AuditKit
+      shell: bash
+      run: |
+        python -m venv "$RUNNER_TEMP/auditkit"
+        "$RUNNER_TEMP/auditkit/bin/pip" install --quiet "$GITHUB_ACTION_PATH"
+
+    - name: Auditar
+      id: auditar
+      shell: bash
+      env:
+        RUTA: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        RUN_TESTS: ${{ inputs.run-tests }}
+        GROQ_API_KEY: ${{ inputs.groq-api-key }}
+      run: |
+        args=("$RUTA" --github --fail-on "$FAIL_ON")
+        if [ "$RUN_TESTS" = "true" ]; then args+=(--run-tests); fi
+        if [ -n "$GROQ_API_KEY" ]; then args+=(--semantic --triage); fi
+        "$RUNNER_TEMP/auditkit/bin/python" -m auditor "${args[@]}" < /dev/null

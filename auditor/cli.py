@@ -1,14 +1,15 @@
 import argparse
+import contextlib
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-from auditor import ask, cli_display
+from auditor import ask, cli_display, github
 from auditor.core import embedding_index, triage_agent
 from auditor.core.embedding_index import ModeloNoDisponibleError
-from auditor.core.models import AuditReport, worst_verdict
+from auditor.core.models import AuditReport, Verdict, worst_verdict
 from auditor.core.orchestrator import add_result
 from auditor.core.orchestrator import run as run_orchestrator
 from auditor.core.repo_context import RepoContext
@@ -50,6 +51,45 @@ def _clone(url: str, dest: Path) -> None:
         capture_output=True,
         text=True,
     )
+
+
+# Con `--fail-on` el comando sale con 2 si el veredicto final llega al umbral.
+# 1 queda para los errores de uso (URL inválida, clon fallido, modelo ausente),
+# así un paso de CI distingue "el repo no pasa" de "AuditKit no pudo correr".
+_FALLA_DESDE = {
+    "observaciones": Verdict.APROBADO_CON_OBSERVACIONES,
+    "no-sostenible": Verdict.NO_SOSTENIBLE,
+}
+_SALIDA_NO_PASA = 2
+
+
+class _ErrorDeClon(RuntimeError):
+    pass
+
+
+@contextlib.contextmanager
+def _repo_a_auditar(objetivo: str):
+    """Una carpeta local se audita en su lugar; una URL se clona a un temporal.
+
+    La carpeta local es lo que usa la Action: audita el checkout del PR, no la
+    rama por defecto que devolvería un clon de la URL.
+    """
+    local = Path(objetivo)
+    if local.is_dir():
+        yield local
+        return
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        repo_path = Path(tmp_dir) / "repo"
+        try:
+            _clone(objetivo, repo_path)
+        except subprocess.CalledProcessError as exc:
+            raise _ErrorDeClon(f"No se pudo clonar {objetivo}: {exc.stderr.strip()}") from exc
+        yield repo_path
+
+
+def _no_pasa(veredicto: Verdict, umbral: str) -> bool:
+    desde = _FALLA_DESDE.get(umbral)
+    return desde is not None and worst_verdict([veredicto, desde]) == veredicto
 
 
 def _confirm_run_tests() -> bool:
@@ -126,11 +166,38 @@ def _use_utf8_streams() -> None:
             pass
 
 
+def _auditar(
+    repo_path: Path,
+    verifiers: dict,
+    skipped: list[str],
+    args: argparse.Namespace,
+    display: cli_display.Display,
+) -> AuditReport:
+    ctx = RepoContext.from_path(repo_path)
+    report = run_orchestrator(ctx, verifiers, skipped_verifiers=skipped)
+
+    if args.triage:
+        with display.spinner("triage"):
+            report = _apply_triage(report, ctx.path)
+        display.hecho("triage")
+
+    if args.semantic:
+        with display.spinner("semantic_check"):
+            semantic_result = semantic_check.verify(ctx, report.verifier_results)
+        display.termina("semantic_check", semantic_result.verdict)
+        report = add_result(report, "semantic_check", semantic_result)
+    return report
+
+
 def main(argv: list[str] | None = None) -> int:
     _use_utf8_streams()
 
     parser = argparse.ArgumentParser(prog="auditor")
-    parser.add_argument("url", help="URL del repo de GitHub a auditar")
+    parser.add_argument(
+        "url",
+        metavar="repo",
+        help="URL del repo de GitHub (https://github.com/<owner>/<repo>) o carpeta local",
+    )
     parser.add_argument(
         "--run-tests",
         action="store_true",
@@ -160,23 +227,39 @@ def main(argv: list[str] | None = None) -> int:
             "es cierto"
         ),
     )
+    parser.add_argument(
+        "--fail-on",
+        choices=("nunca", "observaciones", "no-sostenible"),
+        default="nunca",
+        help=(
+            "sale con código 2 si el veredicto final llega a este nivel "
+            "(para CI; por defecto nunca)"
+        ),
+    )
+    parser.add_argument(
+        "--github",
+        action="store_true",
+        help=(
+            "además del reporte, escribe anotaciones, resumen y el output "
+            "'veredicto' para GitHub Actions"
+        ),
+    )
     args = parser.parse_args(argv)
 
-    try:
-        _validate_github_url(args.url)
-    except InvalidUrlError as exc:
-        print(str(exc), file=sys.stderr)
-        return 1
+    if not Path(args.url).is_dir():
+        try:
+            _validate_github_url(args.url)
+        except InvalidUrlError as exc:
+            print(f"{exc}, o una carpeta local que exista", file=sys.stderr)
+            return 1
 
     if args.ask:
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            repo_path = Path(tmp_dir) / "repo"
-            try:
-                _clone(args.url, repo_path)
-            except subprocess.CalledProcessError as exc:
-                print(f"No se pudo clonar {args.url}: {exc.stderr.strip()}", file=sys.stderr)
-                return 1
-            return _responder_pregunta(repo_path, args.ask, args.json)
+        try:
+            with _repo_a_auditar(args.url) as repo_path:
+                return _responder_pregunta(repo_path, args.ask, args.json)
+        except _ErrorDeClon as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
 
     verifiers = dict(_PASSIVE_VERIFIERS)
     skipped: list[str] = []
@@ -194,33 +277,24 @@ def main(argv: list[str] | None = None) -> int:
         nombre: display.con_progreso(nombre, verify) for nombre, verify in verifiers.items()
     }
 
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        repo_path = Path(tmp_dir) / "repo"
-        try:
-            _clone(args.url, repo_path)
-        except subprocess.CalledProcessError as exc:
-            print(f"No se pudo clonar {args.url}: {exc.stderr.strip()}", file=sys.stderr)
-            return 1
-
-        ctx = RepoContext.from_path(repo_path)
-        report = run_orchestrator(ctx, verifiers, skipped_verifiers=skipped)
-
-        if args.triage:
-            with display.spinner("triage"):
-                report = _apply_triage(report, ctx.path)
-            display.hecho("triage")
-
-        if args.semantic:
-            with display.spinner("semantic_check"):
-                semantic_result = semantic_check.verify(ctx, report.verifier_results)
-            display.termina("semantic_check", semantic_result.verdict)
-            report = add_result(report, "semantic_check", semantic_result)
+    # Una carpeta se nombra por su nombre real: "." no le dice nada a quien lee
+    # el resumen del job.
+    local = Path(args.url)
+    etiqueta = local.resolve().name if local.is_dir() else args.url
+    try:
+        with _repo_a_auditar(args.url) as repo_path:
+            report = _auditar(repo_path, verifiers, skipped, args, display)
+            if args.github:
+                github.publicar(report, repo_path, etiqueta)
+    except _ErrorDeClon as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
 
     if args.json:
-        print(to_json(report, args.url))
+        print(to_json(report, etiqueta))
     else:
-        display.reporte(report, args.url)
-    return 0
+        display.reporte(report, etiqueta)
+    return _SALIDA_NO_PASA if _no_pasa(report.final_verdict, args.fail_on) else 0
 
 
 if __name__ == "__main__":

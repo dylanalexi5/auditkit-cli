@@ -6,17 +6,24 @@ Los cambios de este proyecto se anotan acá. El formato sigue
 
 ## [Sin publicar]
 
+## [1.0.0] - 2026-12-27
+
 ### Agregado
 
+- **GitHub Action** (`action.yml`): `uses: dylanalexi5/auditkit-cli@v1.0.0`
+  audita el checkout del PR, anota cada hallazgo en su archivo y línea, escribe
+  el reporte en el resumen del job y devuelve el output `veredicto`. Entradas
+  `path`, `fail-on`, `run-tests`, `groq-api-key` y `python-version`. El
+  workflow `accion` la prueba sobre este repo y sobre uno que miente
+  ([ADR 0010](docs/adr/0010-github-action.md)).
+- `python -m auditor <carpeta>` audita una carpeta local sin clonar.
+- `--fail-on {nunca,observaciones,no-sostenible}`: sale con 2 cuando el
+  veredicto llega al nivel (1 sigue siendo error de uso).
+- `--github`: anotaciones, resumen del job y output para GitHub Actions.
 - `benchmarks/experimentar_ventanas.py` y el workflow `bench-ask-ventanas`
   (solo a mano): prueba partir cada fragmento en ventanas en el primer paso de
   `--ask`. Resultado negativo en validación, así que el orden no cambia
   ([ADR 0009](docs/adr/0009-ventanas-resultado-negativo.md)).
-
-## [1.0.0] - 2026-12-26
-
-### Agregado
-
 - Licencia MIT (`LICENSE`).
 - README: sección "Cómo funciona `--ask` (RAG)", con diagrama y el recorrido
   archivo por archivo.
@@ -41,6 +48,10 @@ Los cambios de este proyecto se anotan acá. El formato sigue
 
 ### Cambiado
 
+- `.secrets.baseline` registra los falsos positivos que AuditKit encontraba en
+  sí mismo (hashes de commit en los sets de preguntas y en el ADR 0003, la
+  clave PEM falsa de un test). Auditado sobre sí mismo pasa de `NO_SOSTENIBLE`
+  a `APROBADO_CON_OBSERVACIONES`.
 - `--ask` ordena mejor. Sobre requests, archivo correcto en el primer lugar:
   9/20 → 17/20 en español y 12/20 → 17/20 en inglés; en el top 5, 20/20 en
   los dos. Cuatro cambios, elegidos sobre el set de validación:

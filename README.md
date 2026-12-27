@@ -9,9 +9,10 @@
 # auditkit-cli
 
 [![tests](https://github.com/dylanalexi5/auditkit-cli/actions/workflows/tests.yml/badge.svg)](https://github.com/dylanalexi5/auditkit-cli/actions/workflows/tests.yml)
+[![accion](https://github.com/dylanalexi5/auditkit-cli/actions/workflows/accion.yml/badge.svg)](https://github.com/dylanalexi5/auditkit-cli/actions/workflows/accion.yml)
 
-Auditor automático de credibilidad de repos: recibe una URL de GitHub y
-verifica si el README dice la verdad, contrastándolo contra el código, los
+Auditor automático de credibilidad de repos: recibe una URL de GitHub (o una
+carpeta local) y verifica si el README dice la verdad, contrastándolo contra el código, los
 tests y las dependencias reales — no contra lo que el README afirma.
 
 ## Instalación
@@ -37,6 +38,8 @@ python -m auditor <url-del-repo> --semantic      # incluye semantic_check (usa l
 python -m auditor <url-del-repo> --triage        # revisa hallazgos ambiguos con el agente de triage
 python -m auditor <url-del-repo> --json          # salida en JSON
 python -m auditor <url-del-repo> --ask "..."     # explora el código, sin veredicto (ver abajo)
+python -m auditor .                              # audita una carpeta local, sin clonar
+python -m auditor . --fail-on no-sostenible      # sale con 2 si no pasa (para CI)
 ```
 
 Por default corren `secrets`, `readme_check` y `deps_check` — no ejecutan
@@ -68,6 +71,54 @@ cambiar un veredicto ni esconder un hallazgo. Sí recorta una nota muy larga
 —la salida cruda de pytest que `build_check` mete en su evidencia— y declara
 cuánto dejó afuera, con el detalle completo disponible en `--json`. Diseño en
 [docs/adr/0006-interfaz-terminal.md](docs/adr/0006-interfaz-terminal.md).
+
+## En GitHub Actions
+
+AuditKit también corre como Action en el repo de cualquiera: audita el
+checkout del PR y anota cada hallazgo **en su archivo y línea**, sobre el diff.
+Si el README cita una función que el PR borró, la anotación cae en esa línea
+del README.
+
+![AuditKit sobre un repo cuyo README promete 100% coverage sin tests y cita una función que no existe: NO_SOSTENIBLE y código de salida 2](docs/demo/auditkit.gif)
+
+Lo mismo que hace la Action, en una terminal: el README de `saludos` promete
+"100% coverage" sin un solo test y cita `despedir`, que no existe. AuditKit
+señala las dos líneas y sale con 2, que es lo que hace fallar el paso de CI.
+Grabado con la CLI real ([`docs/demo/demo.sh`](docs/demo/demo.sh)).
+
+```yaml
+# .github/workflows/auditkit.yml
+name: auditkit
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  auditar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dylanalexi5/auditkit-cli@v1.0.0
+```
+
+| Entrada | Por defecto | Qué hace |
+|---|---|---|
+| `path` | `.` | Carpeta a auditar, relativa al workspace |
+| `fail-on` | `no-sostenible` | Desde qué veredicto falla el paso: `no-sostenible`, `observaciones` o `nunca` |
+| `run-tests` | `false` | `true` corre también `build_check` (ejecuta el pytest del PR) |
+| `groq-api-key` | vacío | Con una clave (desde un secret) corre `semantic_check` y el triage |
+| `python-version` | `3.12` | Python con el que corre AuditKit |
+
+Devuelve el output `veredicto` (`APROBADO`, `APROBADO_CON_OBSERVACIONES` o
+`NO_SOSTENIBLE`) y escribe el reporte completo en el resumen del job. Se
+instala en un venv propio, así que no toca las dependencias del proyecto.
+
+Un secreto que el repo ya registró en su `.secrets.baseline` sigue en el
+resumen pero no se anota ni hace fallar el paso: es el mismo flujo de
+`detect-secrets`, donde lo conocido se registra y solo lo nuevo frena el PR.
+El workflow [`accion`](.github/workflows/accion.yml) prueba la Action en cada
+PR: sobre este repo, que tiene que pasar, y sobre un repo armado ahí mismo
+cuyo README miente, que tiene que fallar con `NO_SOSTENIBLE`. Diseño en el
+[ADR 0010](docs/adr/0010-github-action.md).
 
 ## Verificadores
 
