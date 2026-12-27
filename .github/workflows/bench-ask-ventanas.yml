@@ -12,11 +12,6 @@ on:
         options: [validacion, flask]
       variantes:
         default: hoy,v350,v250
-  pull_request:
-    branches: [master]
-    paths:
-      - "benchmarks/experimentar_ventanas.py"
-      - ".github/workflows/bench-ask-ventanas.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.set }}
@@ -48,7 +43,7 @@ jobs:
             --variantes "${{ inputs.variantes || 'hoy,v350,v250' }}" | tee ventanas.txt
 
       - name: Diagnóstico sobre requests (ya visto, no se usa para elegir)
-        if: github.event_name == 'pull_request'
+        if: inputs.set == 'validacion'
         run: |
           python benchmarks/experimentar_ventanas.py --set requests --diagnostico \
             --variantes hoy,v350,v250 | tee ventanas_requests.txt
