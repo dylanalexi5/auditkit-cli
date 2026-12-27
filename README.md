@@ -287,6 +287,10 @@ fragmento de módulo. Se intentó subirlo midiendo símbolos en validación
 otro modelo de embeddings): la única variante que mejoraba en validación,
 `multilingual-e5-small`, salió una pregunta peor en flask y el doble de
 lenta, así que se descartó ([ADR 0008](docs/adr/0008-simbolo-exacto-y-prueba-limpia.md)).
+Una tercera ronda partió cada fragmento en ventanas para que el modelo viera
+el docstring entero: arregla el caso de `HTTPAdapter` en requests, pero en
+validación pierde símbolo y archivo y cuesta el doble, así que tampoco entró
+([ADR 0009](docs/adr/0009-ventanas-resultado-negativo.md)).
 
 Salida de corridas reales en GitHub Actions (26 y 27 de diciembre de 2026,
 sentence-transformers 6.3.0, torch 2.16.0 CPU): workflow `bench-ask` para

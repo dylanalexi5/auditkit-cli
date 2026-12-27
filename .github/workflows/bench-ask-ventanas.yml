@@ -1,0 +1,49 @@
+name: bench-ask-ventanas
+
+# Tercera ronda (benchmarks/experimentar_ventanas.py): el primer paso mira el
+# fragmento entero en ventanas. Elige sobre validación; requests corre solo
+# como diagnóstico (ya está visto) y flask confirma a la ganadora aparte.
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        default: validacion
+        type: choice
+        options: [validacion, flask]
+      variantes:
+        default: hoy,v350,v250
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.set }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  experimentar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Instalar con el extra rag
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[rag]"
+
+      - name: Experimentar
+        run: |
+          python benchmarks/experimentar_ventanas.py --set "${{ inputs.set || 'validacion' }}" \
+            --variantes "${{ inputs.variantes || 'hoy,v350,v250' }}" | tee ventanas.txt
+
+      - name: Diagnóstico sobre requests (ya visto, no se usa para elegir)
+        if: inputs.set == 'validacion'
+        run: |
+          python benchmarks/experimentar_ventanas.py --set requests --diagnostico \
+            --variantes hoy,v350,v250 | tee ventanas_requests.txt

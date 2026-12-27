@@ -6,6 +6,13 @@ Los cambios de este proyecto se anotan acá. El formato sigue
 
 ## [Sin publicar]
 
+### Agregado
+
+- `benchmarks/experimentar_ventanas.py` y el workflow `bench-ask-ventanas`
+  (solo a mano): prueba partir cada fragmento en ventanas en el primer paso de
+  `--ask`. Resultado negativo en validación, así que el orden no cambia
+  ([ADR 0009](docs/adr/0009-ventanas-resultado-negativo.md)).
+
 ## [1.0.0] - 2026-12-26
 
 ### Agregado
