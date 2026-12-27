@@ -8,6 +8,12 @@ name: bench-ask
 # archivo, o a mano.
 on:
   workflow_dispatch:
+    inputs:
+      parte:
+        description: "todo, o solo flask con el código de master (el 'antes')"
+        default: todo
+        type: choice
+        options: [todo, flask-antes]
   pull_request:
     branches: [master]
     paths:
@@ -47,20 +53,28 @@ jobs:
           pip list 2>/dev/null | grep -i -E "^(torch|sentence-transformers|transformers|huggingface)" | tee versiones.txt
 
       - name: Demo de --ask
+        if: inputs.parte != 'flask-antes'
         run: |
           python -m auditor https://github.com/psf/requests --ask "¿dónde maneja reintentos de conexión?" | tee demo.txt
 
       - name: Medir
+        if: inputs.parte != 'flask-antes'
         run: |
           python benchmarks/medir_ask.py --salida resultado.json | tee medicion.txt
 
-      - name: Medir flask (prueba limpia), con este código y con el de master
+      - name: Medir flask (prueba limpia)
         # flask es el set de prueba que no se miró para elegir nada (ver
-        # benchmarks/preguntas_flask.json). Se corre también contra el código
-        # de master, con el mismo script, para tener el "antes".
+        # benchmarks/preguntas_flask.json).
+        if: inputs.parte != 'flask-antes'
         run: |
           python benchmarks/medir_ask.py --preguntas benchmarks/preguntas_flask.json \
             --salida resultado_flask.json | tee medicion_flask.txt
+
+      - name: Medir flask con el código de master (el "antes")
+        # Mismo script y mismas preguntas contra el código de master. Solo a
+        # mano: sumado a lo demás no entra en el tiempo de un job.
+        if: inputs.parte == 'flask-antes'
+        run: |
           git fetch -q --depth 1 origin master
           git worktree add -q /tmp/antes FETCH_HEAD
           cp benchmarks/medir_ask.py benchmarks/preguntas_flask.json /tmp/antes/benchmarks/
